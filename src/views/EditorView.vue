@@ -2,6 +2,7 @@
 import { computed, onMounted } from 'vue'
 import { ref } from 'vue'
 import { storeToRefs } from 'pinia'
+import { useRouter } from 'vue-router'
 import SongMetaForm from '../components/meta/SongMetaForm.vue'
 import SongPreview from '../components/preview/SongPreview.vue'
 import SectionList from '../components/sections/SectionList.vue'
@@ -9,6 +10,7 @@ import { TEXTS } from '../constants/texts'
 import { useEditorStore } from '../stores/editor'
 
 const editorStore = useEditorStore()
+const router = useRouter()
 const { document: songDocument } = storeToRefs(editorStore)
 const importInputRef = ref<HTMLInputElement | null>(null)
 
@@ -51,6 +53,10 @@ const handleExportJson = (): void => {
 
 const handleImportJsonClick = (): void => {
   importInputRef.value?.click()
+}
+
+const handleOpenPreviewPage = (): void => {
+  void router.push('/preview')
 }
 
 const handleImportJsonError = (): void => {
@@ -120,6 +126,7 @@ onMounted(() => {
       <header class="panel-header">
         <h1>{{ TEXTS.editorTitle }}</h1>
         <div class="header-actions">
+          <button type="button" class="header-button" @click="handleOpenPreviewPage">打开预览页</button>
           <button type="button" class="header-button" @click="handleImportJsonClick">导入 JSON</button>
           <button type="button" class="header-button" @click="handleExportJson">导出 JSON</button>
           <button type="button" class="header-button" @click="handleCreateNewDocument">新建谱子</button>

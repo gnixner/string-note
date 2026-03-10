@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import EditorView from '../views/EditorView.vue'
+import PreviewView from '../views/PreviewView.vue'
 
 const router = createRouter({
   history: createWebHistory(),
@@ -8,6 +9,11 @@ const router = createRouter({
       path: '/',
       name: 'editor',
       component: EditorView,
+    },
+    {
+      path: '/preview',
+      name: 'preview',
+      component: PreviewView,
     },
   ],
 })
