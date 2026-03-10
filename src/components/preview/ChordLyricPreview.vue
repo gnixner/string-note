@@ -6,7 +6,9 @@ defineProps<{
   block: ChordLyricBlock
 }>()
 
-const getChordText = (token: ChordToken): string => token.chord?.trim() || '-'
+const CHORD_PLACEHOLDER = '\u00A0'
+
+const getChordText = (token: ChordToken): string => token.chord?.trim() || CHORD_PLACEHOLDER
 const getLyricText = (token: ChordToken): string => token.lyric?.trim() || ' '
 </script>
 
@@ -16,10 +18,12 @@ const getLyricText = (token: ChordToken): string => token.lyric?.trim() || ' '
 
     <div v-for="line in block.lines" :key="line.id" class="line-row">
       <div v-if="line.tokens.length > 0" class="tokens-row">
-        <div v-for="token in line.tokens" :key="token.id" class="token-cell">
-          <p class="chord-text">{{ getChordText(token) }}</p>
-          <p class="lyric-text">{{ getLyricText(token) }}</p>
-        </div>
+        <p v-for="token in line.tokens" :key="`${token.id}-chord`" class="token-cell chord-text">
+          {{ getChordText(token) }}
+        </p>
+        <p v-for="token in line.tokens" :key="`${token.id}-lyric`" class="token-cell lyric-text">
+          {{ getLyricText(token) }}
+        </p>
       </div>
       <p v-else class="empty-line">-</p>
     </div>
@@ -42,23 +46,29 @@ const getLyricText = (token: ChordToken): string => token.lyric?.trim() || ' '
   border: 1px solid #e5e7eb;
   border-radius: 6px;
   padding: 6px;
+  overflow-x: auto;
 }
 
 .tokens-row {
-  display: flex;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
-.token-cell {
-  min-width: 56px;
+  display: inline-grid;
+  grid-auto-flow: column;
+  grid-template-rows: auto auto;
+  grid-auto-columns: minmax(56px, auto);
+  column-gap: 8px;
+  row-gap: 2px;
+  min-width: 100%;
+  font-family: Menlo, Monaco, Consolas, 'Courier New', monospace;
 }
 
 .chord-text,
 .lyric-text,
 .empty-line {
   margin: 0;
-  line-height: 1.3;
+  line-height: 1.35;
+}
+
+.token-cell {
+  text-align: left;
 }
 
 .chord-text {
