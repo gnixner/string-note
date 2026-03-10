@@ -17,8 +17,8 @@ onMounted(() => {
 </script>
 
 <template>
-  <main class="editor-page">
-    <section class="editor-panel">
+  <main class="editor-layout">
+    <section class="editor-pane">
       <header class="panel-header">
         <h1>{{ TEXTS.editorTitle }}</h1>
       </header>
@@ -27,7 +27,7 @@ onMounted(() => {
       <SectionList />
     </section>
 
-    <aside class="preview-panel">
+    <aside class="preview-pane">
       <h2>{{ TEXTS.previewTitle }}</h2>
       <SongPreview />
     </aside>
@@ -35,15 +35,20 @@ onMounted(() => {
 </template>
 
 <style scoped>
-.editor-page {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
+.editor-layout {
+  display: flex;
   gap: 16px;
   padding: 16px;
+  height: 100%;
+  min-height: 0;
 }
 
-.editor-panel,
-.preview-panel {
+.editor-pane,
+.preview-pane {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
   border: 1px solid #d1d5db;
   border-radius: 8px;
   padding: 16px;
@@ -68,8 +73,8 @@ h2 {
 }
 
 @media (max-width: 960px) {
-  .editor-page {
-    grid-template-columns: 1fr;
+  .editor-layout {
+    flex-direction: column;
   }
 }
 </style>
