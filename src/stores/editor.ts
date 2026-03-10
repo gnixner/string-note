@@ -269,6 +269,17 @@ export const useEditorStore = defineStore('editor', () => {
     return null
   }
 
+  const findTabBlock = (blockId: string): TabBlock | null => {
+    for (const section of document.value.sections) {
+      const block = section.blocks.find((item) => item.id === blockId && item.kind === 'tab')
+      if (block && block.kind === 'tab') {
+        return block
+      }
+    }
+
+    return null
+  }
+
   const addChordLyricLine = (blockId: string): ChordLyricLine | null => {
     const block = findChordLyricBlock(blockId)
     if (!block) {
@@ -344,6 +355,91 @@ export const useEditorStore = defineStore('editor', () => {
     persist()
   }
 
+  const updateTabBar = (
+    blockId: string,
+    barId: string,
+    patch: Partial<Pick<TabBar, 'beatsPerBar' | 'subdivision'>>,
+  ): void => {
+    const block = findTabBlock(blockId)
+    if (!block) {
+      return
+    }
+
+    const bar = block.bars.find((item) => item.id === barId)
+    if (!bar) {
+      return
+    }
+
+    const nextBeatsPerBar = patch.beatsPerBar ?? bar.beatsPerBar
+    const nextSubdivision = patch.subdivision ?? bar.subdivision
+
+    bar.beatsPerBar = nextBeatsPerBar > 0 ? Math.floor(nextBeatsPerBar) : bar.beatsPerBar
+    bar.subdivision = nextSubdivision > 0 ? Math.floor(nextSubdivision) : bar.subdivision
+
+    touchDocument()
+    persist()
+  }
+
+  const updateTabNote = (
+    blockId: string,
+    barId: string,
+    stringId: string,
+    columnIndex: number,
+    fret: number | null,
+  ): void => {
+    const block = findTabBlock(blockId)
+    if (!block) {
+      return
+    }
+
+    const bar = block.bars.find((item) => item.id === barId)
+    if (!bar) {
+      return
+    }
+
+    const tabString = bar.strings.find((item) => item.id === stringId)
+    if (!tabString) {
+      return
+    }
+
+    const noteIndex = tabString.notes.findIndex((note) => note.columnIndex === columnIndex)
+
+    if (fret === null) {
+      if (noteIndex < 0) {
+        return
+      }
+
+      tabString.notes.splice(noteIndex, 1)
+      touchDocument()
+      persist()
+      return
+    }
+
+    const sanitizedFret = Math.floor(fret)
+    if (sanitizedFret < 0 || sanitizedFret > 24) {
+      return
+    }
+
+    if (noteIndex >= 0) {
+      const note = tabString.notes[noteIndex]
+      if (!note) {
+        return
+      }
+
+      note.fret = sanitizedFret
+    } else {
+      tabString.notes.push({
+        id: createId(),
+        columnIndex,
+        fret: sanitizedFret,
+      })
+      tabString.notes.sort((a, b) => a.columnIndex - b.columnIndex)
+    }
+
+    touchDocument()
+    persist()
+  }
+
   const addTabBlock = (sectionId: string): TabBlock | null => {
     const targetSection = document.value.sections.find((section) => section.id === sectionId)
     if (!targetSection) {
@@ -380,6 +476,8 @@ export const useEditorStore = defineStore('editor', () => {
     addChordLyricLine,
     updateChordLyricLine,
     updateChordToken,
+    updateTabBar,
+    updateTabNote,
     hydrate,
     persist,
   }

@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { storeToRefs } from 'pinia'
 import ChordLyricEditor from '../chord/ChordLyricEditor.vue'
+import TabGridEditor from '../tab/TabGridEditor.vue'
 import { TEXTS } from '../../constants/texts'
 import { useEditorStore } from '../../stores/editor'
 import type { SectionBlock } from '../../types'
@@ -43,7 +44,7 @@ const handleRemoveBlock = (): void => {
     </div>
 
     <ChordLyricEditor v-if="block.kind === 'chord-lyric'" :block="block" />
-    <p v-else class="tab-placeholder">{{ TEXTS.tabLabel }}块编辑器（开发中）</p>
+    <TabGridEditor v-else :block="block" />
   </li>
 </template>
 
@@ -61,11 +62,6 @@ const handleRemoveBlock = (): void => {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-}
-
-.tab-placeholder {
-  margin: 0;
-  color: #6b7280;
 }
 
 button {
