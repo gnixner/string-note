@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { TEXTS } from '../../constants/texts'
 import { useEditorStore } from '../../stores/editor'
-import type { ChordLyricBlock, ChordLyricLine } from '../../types'
+import type { ChordLyricBlock, ChordLyricLine, PositionedChord } from '../../types'
 
 const props = defineProps<{
   block: ChordLyricBlock
@@ -9,28 +9,89 @@ const props = defineProps<{
 
 const editorStore = useEditorStore()
 
-const getPrimaryToken = (line: ChordLyricLine) => line.tokens[0]
+const createId = (): string => {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID()
+  }
 
-const getLyricValue = (line: ChordLyricLine): string => {
-  return getPrimaryToken(line)?.lyric ?? ''
+  return `id_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`
 }
 
-const getChordValue = (line: ChordLyricLine): string => {
-  return getPrimaryToken(line)?.chord ?? ''
+const getSortedChords = (line: ChordLyricLine): PositionedChord[] => {
+  return [...line.chords].sort((a, b) => a.position - b.position)
 }
 
-const handleLyricInput = (lineId: string, event: Event): void => {
+const persistLineStructureChange = (): void => {
+  const firstLine = props.block.lines[0]
+  if (!firstLine) {
+    return
+  }
+
+  editorStore.updateChordLyricLyrics(props.block.id, firstLine.id, firstLine.lyrics)
+}
+
+const handleLyricsInput = (line: ChordLyricLine, event: Event): void => {
   const target = event.target as HTMLInputElement
-  editorStore.updateChordLyricLine(props.block.id, lineId, { lyric: target.value })
-}
-
-const handleChordInput = (lineId: string, event: Event): void => {
-  const target = event.target as HTMLInputElement
-  editorStore.updateChordLyricLine(props.block.id, lineId, { chord: target.value })
+  editorStore.updateChordLyricLyrics(props.block.id, line.id, target.value)
 }
 
 const handleAddLine = (): void => {
-  editorStore.addChordLyricLine(props.block.id)
+  props.block.lines.push({
+    id: createId(),
+    lyrics: '',
+    chords: [],
+  })
+  persistLineStructureChange()
+}
+
+const handleRemoveLine = (lineId: string): void => {
+  if (props.block.lines.length <= 1) {
+    return
+  }
+
+  const nextLines = props.block.lines.filter((line) => line.id !== lineId)
+  if (nextLines.length === props.block.lines.length) {
+    return
+  }
+
+  props.block.lines = nextLines
+  persistLineStructureChange()
+}
+
+const handleAddChord = (line: ChordLyricLine): void => {
+  editorStore.addPositionedChord(props.block.id, line.id, {
+    chord: '',
+    position: line.lyrics.length,
+  })
+}
+
+const handleChordInput = (lineId: string, chordId: string, event: Event): void => {
+  const target = event.target as HTMLInputElement
+  editorStore.updatePositionedChord(props.block.id, lineId, chordId, {
+    chord: target.value,
+  })
+}
+
+const handlePositionInput = (line: ChordLyricLine, chordId: string, event: Event): void => {
+  const target = event.target as HTMLInputElement
+  const raw = target.value.trim()
+
+  if (!raw) {
+    return
+  }
+
+  const parsed = Number(raw)
+  if (!Number.isFinite(parsed)) {
+    return
+  }
+
+  editorStore.updatePositionedChord(props.block.id, line.id, chordId, {
+    position: Math.floor(parsed),
+  })
+}
+
+const handleRemoveChord = (lineId: string, chordId: string): void => {
+  editorStore.removePositionedChord(props.block.id, lineId, chordId)
 }
 </script>
 
@@ -44,14 +105,36 @@ const handleAddLine = (): void => {
     <div class="line-list">
       <div v-for="line in block.lines" :key="line.id" class="line-item">
         <label>
-          <span>和弦</span>
-          <input type="text" :value="getChordValue(line)" @input="handleChordInput(line.id, $event)" />
+          <span>歌词</span>
+          <input v-model="line.lyrics" type="text" @input="handleLyricsInput(line, $event)" />
         </label>
 
-        <label>
-          <span>歌词</span>
-          <input type="text" :value="getLyricValue(line)" @input="handleLyricInput(line.id, $event)" />
-        </label>
+        <div class="chord-list">
+          <div v-for="chord in getSortedChords(line)" :key="chord.id" class="chord-item">
+            <label>
+              <span>和弦</span>
+              <input type="text" :value="chord.chord" @input="handleChordInput(line.id, chord.id, $event)" />
+            </label>
+
+            <label>
+              <span>位置</span>
+              <input
+                type="number"
+                min="0"
+                :max="line.lyrics.length"
+                :value="chord.position"
+                @input="handlePositionInput(line, chord.id, $event)"
+              />
+            </label>
+
+            <button type="button" @click="handleRemoveChord(line.id, chord.id)">删除和弦</button>
+          </div>
+        </div>
+
+        <div class="line-actions">
+          <button type="button" @click="handleAddChord(line)">+ 新增和弦</button>
+          <button type="button" :disabled="block.lines.length <= 1" @click="handleRemoveLine(line.id)">删除行</button>
+        </div>
       </div>
     </div>
   </section>
@@ -88,6 +171,25 @@ label {
   gap: 4px;
 }
 
+.chord-list {
+  display: grid;
+  gap: 6px;
+}
+
+.chord-item {
+  border: 1px solid #e5e7eb;
+  border-radius: 6px;
+  padding: 8px;
+  display: grid;
+  gap: 6px;
+}
+
+.line-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
 span {
   font-size: 13px;
   color: #4b5563;
@@ -105,5 +207,10 @@ button {
   background: #f9fafb;
   padding: 6px 10px;
   cursor: pointer;
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
 }
 </style>
