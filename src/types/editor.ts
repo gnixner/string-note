@@ -1,4 +1,4 @@
-export type EditorSchemaVersion = 1
+export type EditorSchemaVersion = 2
 
 export type ISODateString = string
 
@@ -28,15 +28,18 @@ export interface SongMeta {
   tuning?: [string, string, string, string, string, string]
 }
 
-export interface ChordToken {
-  id: string
-  lyric: string
-  chord?: string
-}
-
 export interface ChordLyricLine {
   id: string
-  tokens: ChordToken[]
+  lyrics: string
+  chords: PositionedChord[]
+}
+
+export interface PositionedChord {
+  id: string
+  chord: string
+  // 0-based insertion slot in lyrics, valid range: 0..lyrics.length
+  // In the same line, position should be unique.
+  position: number
 }
 
 export type SectionBlockKind = 'chord-lyric' | 'tab'

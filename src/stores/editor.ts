@@ -3,9 +3,9 @@ import { ref } from 'vue'
 import type {
   ChordLyricBlock,
   ChordLyricLine,
-  ChordToken,
   EditorSchemaVersion,
   EditorSelection,
+  PositionedChord,
   SectionType,
   SongDocument,
   SongMeta,
@@ -16,11 +16,47 @@ import type {
 } from '../types'
 
 const STORAGE_KEY = 'string-note:editor-state'
-const CURRENT_SCHEMA_VERSION: EditorSchemaVersion = 1
+const CURRENT_SCHEMA_VERSION: EditorSchemaVersion = 2
 
 type PersistedEditorState = {
   document: SongDocument
   selection: EditorSelection
+}
+
+type LegacyChordTokenV1 = {
+  id?: unknown
+  lyric?: unknown
+  chord?: unknown
+}
+
+type LegacyChordLyricLineV1 = {
+  id?: unknown
+  tokens?: unknown
+}
+
+type LegacyChordLyricBlockV1 = {
+  id?: unknown
+  kind: 'chord-lyric'
+  lines?: unknown
+}
+
+type LegacySectionBlockV1 = LegacyChordLyricBlockV1 | TabBlock
+
+type LegacySongSectionV1 = {
+  id?: unknown
+  type?: unknown
+  title?: unknown
+  blocks?: unknown
+}
+
+type LegacySongDocumentV1 = Omit<SongDocument, 'version' | 'sections'> & {
+  version: 1
+  sections: LegacySongSectionV1[]
+}
+
+type PersistedEditorStateV1 = {
+  document: LegacySongDocumentV1
+  selection: unknown
 }
 
 const createId = (): string => {
@@ -60,15 +96,10 @@ const createDefaultSongMeta = (): SongMeta => ({
   tuning: ['E', 'A', 'D', 'G', 'B', 'E'],
 })
 
-const createDefaultChordToken = (): ChordToken => ({
-  id: createId(),
-  lyric: '',
-  chord: '',
-})
-
 const createDefaultChordLyricLine = (): ChordLyricLine => ({
   id: createId(),
-  tokens: [createDefaultChordToken()],
+  lyrics: '',
+  chords: [],
 })
 
 export const createDefaultDocument = (): SongDocument => {
@@ -84,7 +115,7 @@ export const createDefaultDocument = (): SongDocument => {
   }
 }
 
-const isCompatibleDocument = (value: unknown): value is SongDocument => {
+const isCompatibleDocumentV2 = (value: unknown): value is SongDocument => {
   if (!value || typeof value !== 'object') {
     return false
   }
@@ -99,13 +130,216 @@ const isCompatibleDocument = (value: unknown): value is SongDocument => {
   )
 }
 
-const isPersistedEditorState = (value: unknown): value is PersistedEditorState => {
+const isCompatibleDocumentV1 = (value: unknown): value is LegacySongDocumentV1 => {
+  if (!value || typeof value !== 'object') {
+    return false
+  }
+
+  const candidate = value as Partial<LegacySongDocumentV1>
+  return candidate.version === 1 && typeof candidate.id === 'string' && !!candidate.meta && Array.isArray(candidate.sections)
+}
+
+const isPersistedEditorStateV2 = (value: unknown): value is PersistedEditorState => {
   if (!value || typeof value !== 'object') {
     return false
   }
 
   const candidate = value as Partial<PersistedEditorState>
-  return isCompatibleDocument(candidate.document) && !!candidate.selection
+  return isCompatibleDocumentV2(candidate.document) && !!candidate.selection
+}
+
+const isPersistedEditorStateV1 = (value: unknown): value is PersistedEditorStateV1 => {
+  if (!value || typeof value !== 'object') {
+    return false
+  }
+
+  const candidate = value as Partial<PersistedEditorStateV1>
+  return isCompatibleDocumentV1(candidate.document) && !!candidate.selection
+}
+
+const clampPosition = (position: number, min: number, max: number): number => {
+  return Math.min(max, Math.max(min, position))
+}
+
+const normalizePositionedChords = (chords: PositionedChord[], lyricsLength: number): PositionedChord[] => {
+  const usedPositions = new Set<number>()
+  const sorted = [...chords].sort((a, b) => a.position - b.position)
+  const normalized: PositionedChord[] = []
+
+  for (const chord of sorted) {
+    const chordText = chord.chord.trim()
+    if (!chordText) {
+      continue
+    }
+
+    const nextPosition = clampPosition(Math.floor(chord.position), 0, lyricsLength)
+    if (usedPositions.has(nextPosition)) {
+      continue
+    }
+
+    usedPositions.add(nextPosition)
+    normalized.push({
+      id: chord.id,
+      chord: chordText,
+      position: nextPosition,
+    })
+  }
+
+  return normalized
+}
+
+const migrateChordLyricLineV1ToV2 = (legacyLine: LegacyChordLyricLineV1): ChordLyricLine => {
+  const tokens = Array.isArray(legacyLine.tokens) ? (legacyLine.tokens as LegacyChordTokenV1[]) : []
+  let cursor = 0
+  let lyrics = ''
+  const chords: PositionedChord[] = []
+
+  for (const token of tokens) {
+    const lyric = typeof token.lyric === 'string' ? token.lyric : ''
+    const chordText = typeof token.chord === 'string' ? token.chord.trim() : ''
+
+    if (chordText) {
+      chords.push({
+        id: typeof token.id === 'string' ? token.id : createId(),
+        chord: chordText,
+        position: cursor,
+      })
+    }
+
+    lyrics += lyric
+    cursor += lyric.length
+  }
+
+  return {
+    id: typeof legacyLine.id === 'string' ? legacyLine.id : createId(),
+    lyrics,
+    chords: normalizePositionedChords(chords, lyrics.length),
+  }
+}
+
+const migrateSelectionV1ToV2 = (legacySelection: unknown): EditorSelection => {
+  if (!legacySelection || typeof legacySelection !== 'object') {
+    return { kind: 'none' }
+  }
+
+  const candidate = legacySelection as Partial<EditorSelection>
+  if (candidate.kind === 'none') {
+    return { kind: 'none' }
+  }
+
+  if (candidate.kind === 'meta' && typeof candidate.metaId === 'string') {
+    return {
+      kind: 'meta',
+      metaId: candidate.metaId,
+      field: candidate.field,
+    }
+  }
+
+  if (candidate.kind === 'section' && typeof candidate.sectionId === 'string') {
+    return {
+      kind: 'section',
+      sectionId: candidate.sectionId,
+    }
+  }
+
+  if (candidate.kind === 'tab-note') {
+    if (
+      typeof candidate.sectionId === 'string' &&
+      typeof candidate.blockId === 'string' &&
+      typeof candidate.barId === 'string' &&
+      typeof candidate.stringId === 'string' &&
+      typeof candidate.noteId === 'string'
+    ) {
+      return {
+        kind: 'tab-note',
+        sectionId: candidate.sectionId,
+        blockId: candidate.blockId,
+        barId: candidate.barId,
+        stringId: candidate.stringId,
+        noteId: candidate.noteId,
+      }
+    }
+
+    return { kind: 'none' }
+  }
+
+  if (candidate.kind === 'chord-token') {
+    return { kind: 'none' }
+  }
+
+  return { kind: 'none' }
+}
+
+const migrateDocumentV1ToV2 = (legacyDocument: LegacySongDocumentV1): SongDocument => {
+  const fallbackMeta = createDefaultSongMeta()
+  const migratedMeta: SongMeta = {
+    ...fallbackMeta,
+    ...(legacyDocument.meta ?? {}),
+    id:
+      legacyDocument.meta && typeof legacyDocument.meta.id === 'string'
+        ? legacyDocument.meta.id
+        : fallbackMeta.id,
+    title:
+      legacyDocument.meta && typeof legacyDocument.meta.title === 'string'
+        ? legacyDocument.meta.title
+        : fallbackMeta.title,
+    artist:
+      legacyDocument.meta && typeof legacyDocument.meta.artist === 'string'
+        ? legacyDocument.meta.artist
+        : fallbackMeta.artist,
+  }
+
+  const sections = legacyDocument.sections.map((legacySection): SongSection => {
+    const legacyBlocks = Array.isArray(legacySection.blocks) ? (legacySection.blocks as LegacySectionBlockV1[]) : []
+    const blocks: SongSection['blocks'] = []
+
+    for (const legacyBlock of legacyBlocks) {
+      if (!legacyBlock || typeof legacyBlock !== 'object') {
+        continue
+      }
+
+      if (legacyBlock.kind === 'chord-lyric') {
+        const legacyLines = Array.isArray(legacyBlock.lines)
+          ? (legacyBlock.lines as LegacyChordLyricLineV1[])
+          : []
+
+        blocks.push({
+          id: typeof legacyBlock.id === 'string' ? legacyBlock.id : createId(),
+          kind: 'chord-lyric',
+          lines: legacyLines.map(migrateChordLyricLineV1ToV2),
+        })
+        continue
+      }
+
+      if (legacyBlock.kind === 'tab') {
+        blocks.push(legacyBlock as TabBlock)
+      }
+    }
+
+    return {
+      id: typeof legacySection.id === 'string' ? legacySection.id : createId(),
+      type: legacySection.type === 'intro' ||
+        legacySection.type === 'verse' ||
+        legacySection.type === 'chorus' ||
+        legacySection.type === 'bridge' ||
+        legacySection.type === 'solo' ||
+        legacySection.type === 'outro' ||
+        legacySection.type === 'custom'
+        ? legacySection.type
+        : 'custom',
+      title: typeof legacySection.title === 'string' ? legacySection.title : 'Untitled Section',
+      blocks,
+    }
+  })
+
+  return {
+    id: typeof legacyDocument.id === 'string' ? legacyDocument.id : createId(),
+    version: CURRENT_SCHEMA_VERSION,
+    meta: migratedMeta,
+    sections,
+    createdAt: typeof legacyDocument.createdAt === 'string' ? legacyDocument.createdAt : createNowIso(),
+    updatedAt: createNowIso(),
+  }
 }
 
 export const useEditorStore = defineStore('editor', () => {
@@ -129,12 +363,19 @@ export const useEditorStore = defineStore('editor', () => {
 
     try {
       const parsed = JSON.parse(raw) as unknown
-      if (!isPersistedEditorState(parsed)) {
+      if (isPersistedEditorStateV2(parsed)) {
+        document.value = parsed.document
+        selection.value = migrateSelectionV1ToV2(parsed.selection)
+        return true
+      }
+
+      if (!isPersistedEditorStateV1(parsed)) {
         return false
       }
 
-      document.value = parsed.document
-      selection.value = parsed.selection
+      document.value = migrateDocumentV1ToV2(parsed.document)
+      selection.value = migrateSelectionV1ToV2(parsed.selection)
+      persist()
       return true
     } catch {
       // Ignore invalid JSON and keep defaults.
@@ -147,7 +388,7 @@ export const useEditorStore = defineStore('editor', () => {
   }
 
   const resetDocument = (nextDocument?: SongDocument): void => {
-    if (nextDocument && isCompatibleDocument(nextDocument)) {
+    if (nextDocument && isCompatibleDocumentV2(nextDocument)) {
       document.value = nextDocument
     } else {
       document.value = createDefaultDocument()
@@ -305,16 +546,35 @@ export const useEditorStore = defineStore('editor', () => {
       return
     }
 
-    if (!line.tokens[0]) {
-      line.tokens.push(createDefaultChordToken())
+    if (typeof patch.lyric === 'string') {
+      line.lyrics = patch.lyric
     }
 
-    const targetToken = line.tokens[0] ?? createDefaultChordToken()
-    line.tokens[0] = {
-      id: targetToken.id,
-      lyric: patch.lyric ?? targetToken.lyric,
-      chord: patch.chord ?? targetToken.chord,
+    if (typeof patch.chord === 'string') {
+      const nextChordText = patch.chord.trim()
+      const positionZeroIndex = line.chords.findIndex((item) => item.position === 0)
+
+      if (!nextChordText) {
+        if (positionZeroIndex >= 0) {
+          line.chords.splice(positionZeroIndex, 1)
+        }
+      } else if (positionZeroIndex >= 0) {
+        const targetChord = line.chords[positionZeroIndex]
+        if (!targetChord) {
+          return
+        }
+
+        targetChord.chord = nextChordText
+      } else {
+        line.chords.push({
+          id: createId(),
+          chord: nextChordText,
+          position: 0,
+        })
+      }
     }
+
+    line.chords = normalizePositionedChords(line.chords, line.lyrics.length)
 
     touchDocument()
     persist()
@@ -323,8 +583,8 @@ export const useEditorStore = defineStore('editor', () => {
   const updateChordToken = (
     blockId: string,
     lineId: string,
-    tokenId: string,
-    patch: Partial<Pick<ChordToken, 'lyric' | 'chord'>>,
+    chordId: string,
+    patch: Partial<Pick<PositionedChord, 'chord' | 'position'>>,
   ): void => {
     const block = findChordLyricBlock(blockId)
     if (!block) {
@@ -336,20 +596,22 @@ export const useEditorStore = defineStore('editor', () => {
       return
     }
 
-    const tokenIndex = line.tokens.findIndex((item) => item.id === tokenId)
-    if (tokenIndex < 0) {
+    const chordIndex = line.chords.findIndex((item) => item.id === chordId)
+    if (chordIndex < 0) {
       return
     }
 
-    const currentToken = line.tokens[tokenIndex]
-    if (!currentToken) {
+    const currentChord = line.chords[chordIndex]
+    if (!currentChord) {
       return
     }
-    line.tokens[tokenIndex] = {
-      id: currentToken.id,
-      lyric: patch.lyric ?? currentToken.lyric,
-      chord: patch.chord ?? currentToken.chord,
+
+    line.chords[chordIndex] = {
+      id: currentChord.id,
+      chord: typeof patch.chord === 'string' ? patch.chord : currentChord.chord,
+      position: typeof patch.position === 'number' ? patch.position : currentChord.position,
     }
+    line.chords = normalizePositionedChords(line.chords, line.lyrics.length)
 
     touchDocument()
     persist()
