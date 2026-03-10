@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ref } from 'vue'
 import { TEXTS } from '../../constants/texts'
 import { useEditorStore } from '../../stores/editor'
 import type { ChordLyricBlock, ChordLyricLine, PositionedChord } from '../../types'
@@ -8,6 +9,7 @@ const props = defineProps<{
 }>()
 
 const editorStore = useEditorStore()
+const lyricInputElements = ref(new Map<string, HTMLInputElement>())
 
 const createId = (): string => {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -35,6 +37,16 @@ const handleLyricsInput = (line: ChordLyricLine, event: Event): void => {
   editorStore.updateChordLyricLyrics(props.block.id, line.id, target.value)
 }
 
+const setLyricsInputRef = (lineId: string, element: Element | null): void => {
+  const target = element instanceof HTMLInputElement ? element : null
+  if (!target) {
+    lyricInputElements.value.delete(lineId)
+    return
+  }
+
+  lyricInputElements.value.set(lineId, target)
+}
+
 const handleAddLine = (): void => {
   props.block.lines.push({
     id: createId(),
@@ -59,10 +71,19 @@ const handleRemoveLine = (lineId: string): void => {
 }
 
 const handleAddChord = (line: ChordLyricLine): void => {
-  editorStore.addPositionedChord(props.block.id, line.id, {
-    chord: '',
-    position: line.lyrics.length,
-  })
+  const lyricInput = lyricInputElements.value.get(line.id)
+  const isFocused = lyricInput && document.activeElement === lyricInput
+  const cursorPosition = isFocused ? lyricInput.selectionStart : null
+
+  if (typeof cursorPosition === 'number') {
+    const clampedPosition = Math.min(Math.max(cursorPosition, 0), line.lyrics.length)
+    editorStore.addPositionedChord(props.block.id, line.id, {
+      position: clampedPosition,
+    })
+    return
+  }
+
+  editorStore.addPositionedChord(props.block.id, line.id)
 }
 
 const handleChordInput = (lineId: string, chordId: string, event: Event): void => {
@@ -106,7 +127,12 @@ const handleRemoveChord = (lineId: string, chordId: string): void => {
       <div v-for="line in block.lines" :key="line.id" class="line-item">
         <label>
           <span>歌词</span>
-          <input v-model="line.lyrics" type="text" @input="handleLyricsInput(line, $event)" />
+          <input
+            v-model="line.lyrics"
+            type="text"
+            :ref="(el) => setLyricsInputRef(line.id, el as Element | null)"
+            @input="handleLyricsInput(line, $event)"
+          />
         </label>
 
         <div class="chord-list">
