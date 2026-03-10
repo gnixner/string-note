@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { TEXTS } from '../../constants/texts'
 import type { ChordLyricBlock, ChordLyricLine } from '../../types'
 
 defineProps<{
@@ -35,8 +34,6 @@ const getLyricsLine = (line: ChordLyricLine): string => {
 
 <template>
   <section class="chord-preview">
-    <p class="block-title">{{ TEXTS.chordLyricLabel }}</p>
-
     <div v-for="line in block.lines" :key="line.id" class="line-row">
       <p class="chord-line">{{ getChordLine(line) }}</p>
       <p class="lyric-line">{{ getLyricsLine(line) }}</p>
@@ -47,19 +44,13 @@ const getLyricsLine = (line: ChordLyricLine): string => {
 <style scoped>
 .chord-preview {
   display: grid;
-  gap: 6px;
-}
-
-.block-title {
-  margin: 0;
-  font-size: 13px;
-  color: #4b5563;
+  gap: 8px;
 }
 
 .line-row {
   border: 1px solid #e5e7eb;
   border-radius: 6px;
-  padding: 6px;
+  padding: 8px;
   overflow-x: auto;
   font-family: Menlo, Monaco, Consolas, 'Courier New', monospace;
 }
@@ -68,12 +59,13 @@ const getLyricsLine = (line: ChordLyricLine): string => {
 .lyric-line {
   margin: 0;
   white-space: pre;
-  line-height: 1.4;
+  line-height: 1.35;
 }
 
 .chord-line {
   font-weight: 600;
   color: #111827;
+  margin-bottom: 2px;
 }
 
 .lyric-line {

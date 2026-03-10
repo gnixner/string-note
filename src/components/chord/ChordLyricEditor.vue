@@ -111,12 +111,12 @@ const handleRemoveChord = (lineId: string, chordId: string): void => {
 
         <div class="chord-list">
           <div v-for="chord in getSortedChords(line)" :key="chord.id" class="chord-item">
-            <label>
+            <label class="chord-field chord-name">
               <span>和弦</span>
               <input type="text" :value="chord.chord" @input="handleChordInput(line.id, chord.id, $event)" />
             </label>
 
-            <label>
+            <label class="chord-field chord-position">
               <span>位置</span>
               <input
                 type="number"
@@ -180,8 +180,28 @@ label {
   border: 1px solid #e5e7eb;
   border-radius: 6px;
   padding: 8px;
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.chord-field {
   display: grid;
-  gap: 6px;
+  gap: 4px;
+}
+
+.chord-name {
+  flex: 1;
+  min-width: 120px;
+}
+
+.chord-position {
+  width: 92px;
+}
+
+.chord-position input {
+  width: 100%;
 }
 
 .line-actions {
