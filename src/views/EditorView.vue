@@ -53,26 +53,57 @@ const handleImportJsonClick = (): void => {
   importInputRef.value?.click()
 }
 
-const handleImportJsonChange = async (event: Event): Promise<void> => {
+const handleImportJsonError = (): void => {
+  window.alert('JSON 文件格式不正确或不兼容')
+}
+
+const normalizeJsonText = (text: string): string => {
+  // Strip UTF-8 BOM if present.
+  return text.replace(/^\uFEFF/, '')
+}
+
+const handleImportJsonChange = (event: Event): void => {
   const target = event.target as HTMLInputElement
   const file = target.files?.[0]
   if (!file) {
     return
   }
 
-  try {
-    const text = await file.text()
-    const parsed = JSON.parse(text) as unknown
-    const imported = editorStore.replaceDocumentFromUnknown(parsed)
+  if (file.size === 0) {
+    handleImportJsonError()
+    target.value = ''
+    return
+  }
 
-    if (!imported) {
-      window.alert('文件格式不正确或版本不兼容')
+  const reader = new FileReader()
+
+  reader.onload = () => {
+    try {
+      const rawText = typeof reader.result === 'string' ? reader.result : ''
+      const normalizedText = normalizeJsonText(rawText).trim()
+      if (!normalizedText) {
+        handleImportJsonError()
+        return
+      }
+
+      const parsed = JSON.parse(normalizedText) as unknown
+      const imported = editorStore.replaceDocumentFromUnknown(parsed)
+      if (!imported) {
+        handleImportJsonError()
+      }
+    } catch {
+      handleImportJsonError()
+    } finally {
+      target.value = ''
     }
-  } catch {
-    window.alert('文件格式不正确或版本不兼容')
-  } finally {
+  }
+
+  reader.onerror = () => {
+    handleImportJsonError()
     target.value = ''
   }
+
+  reader.readAsText(file)
 }
 
 onMounted(() => {

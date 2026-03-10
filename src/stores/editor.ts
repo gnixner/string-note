@@ -454,15 +454,20 @@ export const useEditorStore = defineStore('editor', () => {
   }
 
   const replaceDocumentFromUnknown = (value: unknown): boolean => {
-    if (isCompatibleDocumentV2(value)) {
-      document.value = value
+    const candidate =
+      value && typeof value === 'object' && 'document' in value
+        ? (value as { document: unknown }).document
+        : value
+
+    if (isCompatibleDocumentV2(candidate)) {
+      document.value = candidate
       selection.value = { kind: 'none' }
       persist()
       return true
     }
 
-    if (isCompatibleDocumentV1(value)) {
-      document.value = migrateDocumentV1ToV2(value)
+    if (isCompatibleDocumentV1(candidate)) {
+      document.value = migrateDocumentV1ToV2(candidate)
       selection.value = { kind: 'none' }
       persist()
       return true
