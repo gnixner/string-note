@@ -98,6 +98,64 @@ const focusChordInput = (lineId: string, chordId: string): void => {
   chordInput?.select()
 }
 
+const isInsertChordHotkey = (event: KeyboardEvent): boolean => {
+  if (event.isComposing) {
+    return false
+  }
+
+  if (!(event.metaKey || event.ctrlKey)) {
+    return false
+  }
+
+  const key = event.key.toLowerCase()
+  return key === 'k' || event.code === 'KeyK'
+}
+
+const insertChordFromLyricsShortcut = (line: ChordLyricLine, input: HTMLInputElement): void => {
+  cacheLyricCaret(line.id, input.selectionStart)
+
+  const caretPosition = lyricCaretPositions.value.get(line.id)
+  const addedChord =
+    typeof caretPosition === 'number'
+      ? editorStore.addPositionedChord(props.block.id, line.id, {
+          position: Math.min(Math.max(caretPosition, 0), line.lyrics.length),
+        })
+      : editorStore.addPositionedChord(props.block.id, line.id)
+
+  if (!addedChord) {
+    return
+  }
+
+  void nextTick(() => {
+    focusChordInput(line.id, addedChord.id)
+  })
+}
+
+const getFocusedLyricsLine = (): { line: ChordLyricLine; input: HTMLInputElement } | null => {
+  const activeElement = document.activeElement
+  if (!(activeElement instanceof HTMLInputElement)) {
+    return null
+  }
+
+  for (const [lineId, input] of lyricInputElements.value.entries()) {
+    if (input !== activeElement) {
+      continue
+    }
+
+    const line = props.block.lines.find((item) => item.id === lineId)
+    if (!line) {
+      return null
+    }
+
+    return {
+      line,
+      input,
+    }
+  }
+
+  return null
+}
+
 const handleFocusFromPreview = (event: Event): void => {
   const customEvent = event as CustomEvent<FocusChordLinePayload>
   const payload = customEvent.detail
@@ -155,35 +213,23 @@ const handleAddChord = (line: ChordLyricLine): void => {
 }
 
 const handleLyricsKeydown = (line: ChordLyricLine, event: KeyboardEvent): void => {
-  if (event.isComposing) {
+  if (event.defaultPrevented) {
     return
   }
 
-  const isInsertChordHotkey = (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k'
-  if (!isInsertChordHotkey) {
+  if (!isInsertChordHotkey(event)) {
     return
   }
 
   event.preventDefault()
+  event.stopPropagation()
 
-  const target = event.target as HTMLInputElement
-  cacheLyricCaret(line.id, target.selectionStart)
-
-  const caretPosition = lyricCaretPositions.value.get(line.id)
-  const addedChord =
-    typeof caretPosition === 'number'
-      ? editorStore.addPositionedChord(props.block.id, line.id, {
-          position: Math.min(Math.max(caretPosition, 0), line.lyrics.length),
-        })
-      : editorStore.addPositionedChord(props.block.id, line.id)
-
-  if (!addedChord) {
+  const target = event.target
+  if (!(target instanceof HTMLInputElement)) {
     return
   }
 
-  void nextTick(() => {
-    focusChordInput(line.id, addedChord.id)
-  })
+  insertChordFromLyricsShortcut(line, target)
 }
 
 const handleChordInput = (lineId: string, chordId: string, event: Event): void => {
@@ -249,12 +295,29 @@ const handleRemoveChord = (lineId: string, chordId: string): void => {
   editorStore.removePositionedChord(props.block.id, lineId, chordId)
 }
 
+const handleGlobalShortcutKeydown = (event: KeyboardEvent): void => {
+  if (event.defaultPrevented || !isInsertChordHotkey(event)) {
+    return
+  }
+
+  const focusedLyricsLine = getFocusedLyricsLine()
+  if (!focusedLyricsLine) {
+    return
+  }
+
+  event.preventDefault()
+  event.stopPropagation()
+  insertChordFromLyricsShortcut(focusedLyricsLine.line, focusedLyricsLine.input)
+}
+
 onMounted(() => {
   window.addEventListener(FOCUS_CHORD_LINE_EVENT, handleFocusFromPreview as EventListener)
+  window.addEventListener('keydown', handleGlobalShortcutKeydown, { capture: true })
 })
 
 onBeforeUnmount(() => {
   window.removeEventListener(FOCUS_CHORD_LINE_EVENT, handleFocusFromPreview as EventListener)
+  window.removeEventListener('keydown', handleGlobalShortcutKeydown, { capture: true })
 })
 </script>
 
