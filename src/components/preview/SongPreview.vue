@@ -6,7 +6,7 @@ import { TEXTS } from '../../constants/texts'
 import { useEditorStore } from '../../stores/editor'
 
 const editorStore = useEditorStore()
-const { document } = storeToRefs(editorStore)
+const { document, selection } = storeToRefs(editorStore)
 
 const timeSignatureText = computed(() => {
   const signature = document.value.meta.timeSignature
@@ -15,6 +15,14 @@ const timeSignatureText = computed(() => {
   }
 
   return `${signature.beatsPerBar}/${signature.beatUnit}`
+})
+
+const selectedSectionId = computed(() => {
+  if (selection.value.kind !== 'section') {
+    return null
+  }
+
+  return selection.value.sectionId
 })
 </script>
 
@@ -28,7 +36,12 @@ const timeSignatureText = computed(() => {
     </header>
 
     <section class="sections-area">
-      <SectionPreview v-for="section in document.sections" :key="section.id" :section="section" />
+      <SectionPreview
+        v-for="section in document.sections"
+        :key="section.id"
+        :section="section"
+        :is-selected="selectedSectionId === section.id"
+      />
       <p v-if="document.sections.length === 0" class="empty-text">暂无段落内容</p>
     </section>
   </section>

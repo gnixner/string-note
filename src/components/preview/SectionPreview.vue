@@ -6,11 +6,12 @@ import type { SongSection } from '../../types'
 
 defineProps<{
   section: SongSection
+  isSelected?: boolean
 }>()
 </script>
 
 <template>
-  <section class="section-preview">
+  <section :class="['section-preview', { selected: isSelected }]">
     <h3>
       {{ SECTION_LABELS[section.type] }}
       <span>· {{ section.title }}</span>
@@ -32,6 +33,11 @@ defineProps<{
   padding: 10px;
   display: grid;
   gap: 8px;
+}
+
+.section-preview.selected {
+  border-color: #60a5fa;
+  background: #eff6ff;
 }
 
 h3 {
