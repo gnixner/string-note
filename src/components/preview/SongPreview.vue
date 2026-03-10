@@ -1,0 +1,67 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+import { storeToRefs } from 'pinia'
+import SectionPreview from './SectionPreview.vue'
+import { TEXTS } from '../../constants/texts'
+import { useEditorStore } from '../../stores/editor'
+
+const editorStore = useEditorStore()
+const { document } = storeToRefs(editorStore)
+
+const timeSignatureText = computed(() => {
+  const signature = document.value.meta.timeSignature
+  if (!signature) {
+    return '-'
+  }
+
+  return `${signature.beatsPerBar}/${signature.beatUnit}`
+})
+</script>
+
+<template>
+  <section class="song-preview">
+    <header class="song-header">
+      <h3>{{ document.meta.title || '未命名曲目' }}</h3>
+      <p>{{ TEXTS.songArtist }}：{{ document.meta.artist || '-' }}</p>
+      <p>{{ TEXTS.songTempo }}：{{ document.meta.tempo ?? '-' }}</p>
+      <p>{{ TEXTS.beatUnit }}：{{ timeSignatureText }}</p>
+    </header>
+
+    <section class="sections-area">
+      <SectionPreview v-for="section in document.sections" :key="section.id" :section="section" />
+      <p v-if="document.sections.length === 0" class="empty-text">暂无段落内容</p>
+    </section>
+  </section>
+</template>
+
+<style scoped>
+.song-preview {
+  display: grid;
+  gap: 12px;
+}
+
+.song-header {
+  border-bottom: 1px solid #e5e7eb;
+  padding-bottom: 8px;
+}
+
+h3 {
+  margin: 0 0 6px;
+  font-size: 20px;
+}
+
+p {
+  margin: 2px 0;
+  color: #4b5563;
+}
+
+.sections-area {
+  display: grid;
+  gap: 10px;
+}
+
+.empty-text {
+  margin: 0;
+  color: #9ca3af;
+}
+</style>

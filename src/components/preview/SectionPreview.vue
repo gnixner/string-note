@@ -1,0 +1,56 @@
+<script setup lang="ts">
+import { SECTION_LABELS } from '../../constants/sectionLabels'
+import ChordLyricPreview from './ChordLyricPreview.vue'
+import TabPreviewGrid from './TabPreviewGrid.vue'
+import type { SongSection } from '../../types'
+
+defineProps<{
+  section: SongSection
+}>()
+</script>
+
+<template>
+  <section class="section-preview">
+    <h3>
+      {{ SECTION_LABELS[section.type] }}
+      <span>· {{ section.title }}</span>
+    </h3>
+
+    <div class="blocks-list">
+      <div v-for="block in section.blocks" :key="block.id" class="block-preview-item">
+        <ChordLyricPreview v-if="block.kind === 'chord-lyric'" :block="block" />
+        <TabPreviewGrid v-else :block="block" />
+      </div>
+    </div>
+  </section>
+</template>
+
+<style scoped>
+.section-preview {
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  padding: 10px;
+  display: grid;
+  gap: 8px;
+}
+
+h3 {
+  margin: 0;
+  font-size: 16px;
+}
+
+h3 span {
+  font-weight: 400;
+  color: #6b7280;
+}
+
+.blocks-list {
+  display: grid;
+  gap: 8px;
+}
+
+.block-preview-item {
+  border-left: 2px solid #e5e7eb;
+  padding-left: 8px;
+}
+</style>
