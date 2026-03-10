@@ -161,7 +161,39 @@ const clampPosition = (position: number, min: number, max: number): number => {
   return Math.min(max, Math.max(min, position))
 }
 
-const normalizePositionedChords = (chords: PositionedChord[], lyricsLength: number): PositionedChord[] => {
+const toFiniteInteger = (value: number, fallback: number): number => {
+  if (!Number.isFinite(value)) {
+    return fallback
+  }
+
+  return Math.floor(value)
+}
+
+const findNearestAvailablePosition = (
+  usedPositions: Set<number>,
+  desiredPosition: number,
+  maxPosition: number,
+): number | null => {
+  if (!usedPositions.has(desiredPosition)) {
+    return desiredPosition
+  }
+
+  for (let offset = 1; offset <= maxPosition; offset += 1) {
+    const right = desiredPosition + offset
+    if (right <= maxPosition && !usedPositions.has(right)) {
+      return right
+    }
+
+    const left = desiredPosition - offset
+    if (left >= 0 && !usedPositions.has(left)) {
+      return left
+    }
+  }
+
+  return null
+}
+
+const normalizePositionedChordsForMigration = (chords: PositionedChord[], lyricsLength: number): PositionedChord[] => {
   const usedPositions = new Set<number>()
   const sorted = [...chords].sort((a, b) => a.position - b.position)
   const normalized: PositionedChord[] = []
@@ -172,7 +204,7 @@ const normalizePositionedChords = (chords: PositionedChord[], lyricsLength: numb
       continue
     }
 
-    const nextPosition = clampPosition(Math.floor(chord.position), 0, lyricsLength)
+    const nextPosition = clampPosition(toFiniteInteger(chord.position, 0), 0, lyricsLength)
     if (usedPositions.has(nextPosition)) {
       continue
     }
@@ -181,6 +213,29 @@ const normalizePositionedChords = (chords: PositionedChord[], lyricsLength: numb
     normalized.push({
       id: chord.id,
       chord: chordText,
+      position: nextPosition,
+    })
+  }
+
+  return normalized
+}
+
+const normalizePositionedChordsForRuntime = (chords: PositionedChord[], lyricsLength: number): PositionedChord[] => {
+  const usedPositions = new Set<number>()
+  const sorted = [...chords].sort((a, b) => a.position - b.position || a.id.localeCompare(b.id))
+  const normalized: PositionedChord[] = []
+
+  for (const chord of sorted) {
+    const desiredPosition = clampPosition(toFiniteInteger(chord.position, 0), 0, lyricsLength)
+    const nextPosition = findNearestAvailablePosition(usedPositions, desiredPosition, lyricsLength)
+    if (nextPosition === null) {
+      continue
+    }
+
+    usedPositions.add(nextPosition)
+    normalized.push({
+      id: chord.id,
+      chord: chord.chord.trim(),
       position: nextPosition,
     })
   }
@@ -213,7 +268,7 @@ const migrateChordLyricLineV1ToV2 = (legacyLine: LegacyChordLyricLineV1): ChordL
   return {
     id: typeof legacyLine.id === 'string' ? legacyLine.id : createId(),
     lyrics,
-    chords: normalizePositionedChords(chords, lyrics.length),
+    chords: normalizePositionedChordsForMigration(chords, lyrics.length),
   }
 }
 
@@ -535,63 +590,73 @@ export const useEditorStore = defineStore('editor', () => {
     return line
   }
 
-  const updateChordLyricLine = (blockId: string, lineId: string, patch: { lyric?: string; chord?: string }): void => {
+  const findChordLyricLine = (blockId: string, lineId: string): ChordLyricLine | null => {
     const block = findChordLyricBlock(blockId)
     if (!block) {
-      return
+      return null
     }
 
     const line = block.lines.find((item) => item.id === lineId)
     if (!line) {
+      return null
+    }
+
+    return line
+  }
+
+  const updateChordLyricLyrics = (blockId: string, lineId: string, lyrics: string): void => {
+    const line = findChordLyricLine(blockId, lineId)
+    if (!line) {
       return
     }
 
-    if (typeof patch.lyric === 'string') {
-      line.lyrics = patch.lyric
-    }
-
-    if (typeof patch.chord === 'string') {
-      const nextChordText = patch.chord.trim()
-      const positionZeroIndex = line.chords.findIndex((item) => item.position === 0)
-
-      if (!nextChordText) {
-        if (positionZeroIndex >= 0) {
-          line.chords.splice(positionZeroIndex, 1)
-        }
-      } else if (positionZeroIndex >= 0) {
-        const targetChord = line.chords[positionZeroIndex]
-        if (!targetChord) {
-          return
-        }
-
-        targetChord.chord = nextChordText
-      } else {
-        line.chords.push({
-          id: createId(),
-          chord: nextChordText,
-          position: 0,
-        })
-      }
-    }
-
-    line.chords = normalizePositionedChords(line.chords, line.lyrics.length)
-
+    line.lyrics = lyrics
+    line.chords = normalizePositionedChordsForRuntime(line.chords, lyrics.length)
     touchDocument()
     persist()
   }
 
-  const updateChordToken = (
+  const addPositionedChord = (
+    blockId: string,
+    lineId: string,
+    input?: {
+      chord?: string
+      position?: number
+    },
+  ): PositionedChord | null => {
+    const line = findChordLyricLine(blockId, lineId)
+    if (!line) {
+      return null
+    }
+
+    const desiredPosition = clampPosition(
+      toFiniteInteger(input?.position ?? line.lyrics.length, line.lyrics.length),
+      0,
+      line.lyrics.length,
+    )
+
+    const nextChord: PositionedChord = {
+      id: createId(),
+      chord: (input?.chord ?? '').trim(),
+      position: desiredPosition,
+    }
+
+    line.chords = normalizePositionedChordsForRuntime([...line.chords, nextChord], line.lyrics.length)
+    const addedChord = line.chords.find((item) => item.id === nextChord.id) ?? null
+
+    touchDocument()
+    persist()
+
+    return addedChord
+  }
+
+  const updatePositionedChord = (
     blockId: string,
     lineId: string,
     chordId: string,
     patch: Partial<Pick<PositionedChord, 'chord' | 'position'>>,
   ): void => {
-    const block = findChordLyricBlock(blockId)
-    if (!block) {
-      return
-    }
-
-    const line = block.lines.find((item) => item.id === lineId)
+    const line = findChordLyricLine(blockId, lineId)
     if (!line) {
       return
     }
@@ -606,13 +671,35 @@ export const useEditorStore = defineStore('editor', () => {
       return
     }
 
-    line.chords[chordIndex] = {
+    const updatedChord: PositionedChord = {
       id: currentChord.id,
-      chord: typeof patch.chord === 'string' ? patch.chord : currentChord.chord,
-      position: typeof patch.position === 'number' ? patch.position : currentChord.position,
+      chord: typeof patch.chord === 'string' ? patch.chord.trim() : currentChord.chord,
+      position:
+        typeof patch.position === 'number'
+          ? clampPosition(toFiniteInteger(patch.position, currentChord.position), 0, line.lyrics.length)
+          : currentChord.position,
     }
-    line.chords = normalizePositionedChords(line.chords, line.lyrics.length)
 
+    const nextChords = [...line.chords]
+    nextChords[chordIndex] = updatedChord
+    line.chords = normalizePositionedChordsForRuntime(nextChords, line.lyrics.length)
+
+    touchDocument()
+    persist()
+  }
+
+  const removePositionedChord = (blockId: string, lineId: string, chordId: string): void => {
+    const line = findChordLyricLine(blockId, lineId)
+    if (!line) {
+      return
+    }
+
+    const nextChords = line.chords.filter((item) => item.id !== chordId)
+    if (nextChords.length === line.chords.length) {
+      return
+    }
+
+    line.chords = nextChords
     touchDocument()
     persist()
   }
@@ -736,8 +823,10 @@ export const useEditorStore = defineStore('editor', () => {
     addChordLyricBlock,
     addTabBlock,
     addChordLyricLine,
-    updateChordLyricLine,
-    updateChordToken,
+    updateChordLyricLyrics,
+    addPositionedChord,
+    updatePositionedChord,
+    removePositionedChord,
     updateTabBar,
     updateTabNote,
     hydrate,
