@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { TEXTS } from '../../constants/texts'
 import { useEditorStore } from '../../stores/editor'
 import type { TabBlock, TabString } from '../../types'
@@ -8,6 +9,7 @@ const props = defineProps<{
 }>()
 
 const editorStore = useEditorStore()
+const bars = computed(() => (Array.isArray(props.block.bars) ? props.block.bars : []))
 
 const COLUMN_COUNT = 16
 const STRING_COUNT = 6
@@ -82,7 +84,16 @@ const handleCellKeydown = (barId: string, rowIndex: number, columnIndex: number,
 }
 
 const handleAddBar = (): void => {
-  editorStore.addTabBar(props.block.id)
+  const compatibleStore = editorStore as typeof editorStore & {
+    addTabbar?: (blockId: string) => unknown
+  }
+
+  const addTabBarAction =
+    typeof compatibleStore.addTabBar === 'function' ? compatibleStore.addTabBar : compatibleStore.addTabbar
+
+  if (typeof addTabBarAction === 'function') {
+    addTabBarAction(props.block.id)
+  }
 }
 </script>
 
@@ -93,8 +104,8 @@ const handleAddBar = (): void => {
       <span>6 弦 × 16 列 / 小节</span>
     </div>
 
-    <div v-if="block.bars.length > 0" class="bars-wrapper">
-      <section v-for="(bar, barIndex) in block.bars" :key="bar.id" class="bar-editor">
+    <div v-if="bars.length > 0" class="bars-wrapper">
+      <section v-for="(bar, barIndex) in bars" :key="bar.id" class="bar-editor">
         <p class="bar-title">小节 {{ barIndex + 1 }}</p>
 
         <div class="grid-wrapper">

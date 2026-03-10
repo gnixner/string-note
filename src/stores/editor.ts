@@ -837,13 +837,20 @@ export const useEditorStore = defineStore('editor', () => {
       return null
     }
 
+    if (!Array.isArray(block.bars)) {
+      block.bars = []
+    }
+
     const bar = createDefaultTabBar()
-    block.bars.push(bar)
+    block.bars = [...block.bars, bar]
     touchDocument()
     persist()
 
     return bar
   }
+
+  // Backward-compatible alias for potential historical naming mismatch.
+  const addTabbar = (blockId: string): TabBar | null => addTabBar(blockId)
 
   return {
     document,
@@ -868,6 +875,7 @@ export const useEditorStore = defineStore('editor', () => {
     updateTabBar,
     updateTabNote,
     addTabBar,
+    addTabbar,
     hydrate,
     persist,
   }

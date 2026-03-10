@@ -1,12 +1,14 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { TEXTS } from '../../constants/texts'
 import type { TabBar, TabBlock, TabString } from '../../types'
 
 const COLUMN_COUNT = 16
 
-defineProps<{
+const props = defineProps<{
   block: TabBlock
 }>()
+const bars = computed(() => (Array.isArray(props.block.bars) ? props.block.bars : []))
 
 const STRING_LABELS: Record<TabString['stringNumber'], string> = {
   1: 'e',
@@ -35,9 +37,9 @@ const getCellText = (tabString: TabString, columnIndex: number): string => {
   <section class="tab-preview">
     <p class="block-title">{{ TEXTS.tabLabel }}</p>
 
-    <div v-if="block.bars.length > 0" class="tab-scroll">
+    <div v-if="bars.length > 0" class="tab-scroll">
       <div class="bars-grid">
-        <section v-for="(bar, barIndex) in block.bars" :key="bar.id" class="bar-group">
+        <section v-for="(bar, barIndex) in bars" :key="bar.id" class="bar-group">
           <p class="bar-label">小节 {{ barIndex + 1 }}</p>
 
           <div class="tab-grid">
