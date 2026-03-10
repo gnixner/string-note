@@ -272,6 +272,44 @@ const handleChordInput = (lineId: string, chordId: string, event: Event): void =
 }
 
 const handleChordKeydown = (line: ChordLyricLine, chordId: string, event: KeyboardEvent): void => {
+  if (event.key === 'Tab') {
+    const sortedChords = getSortedChords(line)
+    const currentIndex = sortedChords.findIndex((item) => item.id === chordId)
+    if (currentIndex < 0) {
+      return
+    }
+
+    event.preventDefault()
+    event.stopPropagation()
+
+    if (event.shiftKey) {
+      const previousChordId = currentIndex > 0 ? sortedChords[currentIndex - 1]?.id ?? null : null
+      if (previousChordId) {
+        focusChordInput(line.id, previousChordId)
+        return
+      }
+
+      focusLyricsInput(line.id)
+      return
+    }
+
+    const nextChordId = currentIndex < sortedChords.length - 1 ? sortedChords[currentIndex + 1]?.id ?? null : null
+    if (nextChordId) {
+      focusChordInput(line.id, nextChordId)
+      return
+    }
+
+    const addedChord = editorStore.addPositionedChord(props.block.id, line.id)
+    if (!addedChord) {
+      return
+    }
+
+    void nextTick(() => {
+      focusChordInput(line.id, addedChord.id)
+    })
+    return
+  }
+
   if (event.key !== 'Backspace' && event.key !== 'Delete') {
     return
   }
