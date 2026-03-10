@@ -42,13 +42,15 @@ const getCellText = (tabString: TabString, columnIndex: number): string => {
   <section class="tab-preview">
     <p class="block-title">{{ TEXTS.tabLabel }}</p>
 
-    <div v-if="firstBar" class="tab-grid">
-      <div v-for="tabString in orderedStrings" :key="tabString.id" class="tab-row">
-        <span class="string-label">{{ STRING_LABELS[tabString.stringNumber] }}|</span>
-        <div class="cells-row">
-          <span v-for="column in COLUMN_COUNT" :key="`${tabString.id}-${column}`" class="cell-text">
-            {{ getCellText(tabString, column - 1) }}
-          </span>
+    <div v-if="firstBar" class="tab-scroll">
+      <div class="tab-grid">
+        <div v-for="tabString in orderedStrings" :key="tabString.id" class="tab-row">
+          <span class="string-label">{{ STRING_LABELS[tabString.stringNumber] }}|</span>
+          <div class="cells-row">
+            <span v-for="column in COLUMN_COUNT" :key="`${tabString.id}-${column}`" class="cell-text">
+              {{ getCellText(tabString, column - 1) }}
+            </span>
+          </div>
         </div>
       </div>
     </div>
@@ -71,32 +73,48 @@ const getCellText = (tabString: TabString, columnIndex: number): string => {
 
 .tab-grid {
   display: grid;
-  gap: 4px;
+  gap: 6px;
+  min-width: fit-content;
+}
+
+.tab-scroll {
+  overflow-x: auto;
+  padding-bottom: 4px;
 }
 
 .tab-row {
   display: grid;
-  grid-template-columns: 22px 1fr;
+  grid-template-columns: 24px auto;
   gap: 6px;
   align-items: center;
   font-family: Menlo, Monaco, Consolas, 'Courier New', monospace;
-  font-size: 12px;
+  font-size: 13px;
+  min-width: fit-content;
 }
 
 .string-label {
   color: #374151;
+  font-weight: 600;
 }
 
 .cells-row {
   display: grid;
-  grid-template-columns: repeat(16, minmax(16px, 1fr));
-  gap: 2px;
+  grid-template-columns: repeat(16, 26px);
+  gap: 0;
 }
 
 .cell-text {
   text-align: center;
+  border-top: 1px solid #d1d5db;
   border-bottom: 1px solid #d1d5db;
-  padding: 2px 0;
+  border-right: 1px solid #d1d5db;
+  padding: 3px 0;
+  min-height: 22px;
+  line-height: 1.1;
+}
+
+.cells-row .cell-text:first-child {
+  border-left: 1px solid #d1d5db;
 }
 
 .empty-text {
