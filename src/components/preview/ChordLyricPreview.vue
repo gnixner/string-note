@@ -1,15 +1,36 @@
 <script setup lang="ts">
 import { TEXTS } from '../../constants/texts'
-import type { ChordLyricBlock, ChordToken } from '../../types'
+import type { ChordLyricBlock, ChordLyricLine } from '../../types'
 
 defineProps<{
   block: ChordLyricBlock
 }>()
 
-const CHORD_PLACEHOLDER = '\u00A0'
+const clamp = (value: number, min: number, max: number): number => {
+  return Math.min(max, Math.max(min, value))
+}
 
-const getChordText = (token: ChordToken): string => token.chord?.trim() || CHORD_PLACEHOLDER
-const getLyricText = (token: ChordToken): string => token.lyric?.trim() || ' '
+const getChordLine = (line: ChordLyricLine): string => {
+  const slotCount = line.lyrics.length + 1
+  const slots = Array.from({ length: slotCount }, () => ' ')
+  const sortedChords = [...line.chords].sort((a, b) => a.position - b.position)
+
+  for (const chord of sortedChords) {
+    const chordText = chord.chord.trim()
+    if (!chordText) {
+      continue
+    }
+
+    const position = clamp(Math.floor(chord.position), 0, line.lyrics.length)
+    slots[position] = chordText
+  }
+
+  return slots.join('')
+}
+
+const getLyricsLine = (line: ChordLyricLine): string => {
+  return line.lyrics.length > 0 ? line.lyrics : ' '
+}
 </script>
 
 <template>
@@ -17,15 +38,8 @@ const getLyricText = (token: ChordToken): string => token.lyric?.trim() || ' '
     <p class="block-title">{{ TEXTS.chordLyricLabel }}</p>
 
     <div v-for="line in block.lines" :key="line.id" class="line-row">
-      <div v-if="line.tokens.length > 0" class="tokens-row">
-        <p v-for="token in line.tokens" :key="`${token.id}-chord`" class="token-cell chord-text">
-          {{ getChordText(token) }}
-        </p>
-        <p v-for="token in line.tokens" :key="`${token.id}-lyric`" class="token-cell lyric-text">
-          {{ getLyricText(token) }}
-        </p>
-      </div>
-      <p v-else class="empty-line">-</p>
+      <p class="chord-line">{{ getChordLine(line) }}</p>
+      <p class="lyric-line">{{ getLyricsLine(line) }}</p>
     </div>
   </section>
 </template>
@@ -47,39 +61,22 @@ const getLyricText = (token: ChordToken): string => token.lyric?.trim() || ' '
   border-radius: 6px;
   padding: 6px;
   overflow-x: auto;
-}
-
-.tokens-row {
-  display: inline-grid;
-  grid-auto-flow: column;
-  grid-template-rows: auto auto;
-  grid-auto-columns: minmax(56px, auto);
-  column-gap: 8px;
-  row-gap: 2px;
-  min-width: 100%;
   font-family: Menlo, Monaco, Consolas, 'Courier New', monospace;
 }
 
-.chord-text,
-.lyric-text,
-.empty-line {
+.chord-line,
+.lyric-line {
   margin: 0;
-  line-height: 1.35;
+  white-space: pre;
+  line-height: 1.4;
 }
 
-.token-cell {
-  text-align: left;
-}
-
-.chord-text {
+.chord-line {
   font-weight: 600;
+  color: #111827;
 }
 
-.lyric-text {
+.lyric-line {
   color: #374151;
-}
-
-.empty-line {
-  color: #9ca3af;
 }
 </style>
