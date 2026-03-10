@@ -2,6 +2,8 @@ import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import type {
   ChordLyricBlock,
+  ChordLyricLine,
+  ChordToken,
   EditorSchemaVersion,
   EditorSelection,
   SectionType,
@@ -56,6 +58,17 @@ const createDefaultSongMeta = (): SongMeta => ({
     beatUnit: 4,
   },
   tuning: ['E', 'A', 'D', 'G', 'B', 'E'],
+})
+
+const createDefaultChordToken = (): ChordToken => ({
+  id: createId(),
+  lyric: '',
+  chord: '',
+})
+
+const createDefaultChordLyricLine = (): ChordLyricLine => ({
+  id: createId(),
+  tokens: [createDefaultChordToken()],
 })
 
 export const createDefaultDocument = (): SongDocument => {
@@ -214,12 +227,7 @@ export const useEditorStore = defineStore('editor', () => {
     const block: ChordLyricBlock = {
       id: createId(),
       kind: 'chord-lyric',
-      lines: [
-        {
-          id: createId(),
-          tokens: [],
-        },
-      ],
+      lines: [createDefaultChordLyricLine()],
     }
 
     targetSection.blocks.push(block)
@@ -227,6 +235,92 @@ export const useEditorStore = defineStore('editor', () => {
     persist()
 
     return block
+  }
+
+  const findChordLyricBlock = (blockId: string): ChordLyricBlock | null => {
+    for (const section of document.value.sections) {
+      const block = section.blocks.find((item) => item.id === blockId && item.kind === 'chord-lyric')
+      if (block && block.kind === 'chord-lyric') {
+        return block
+      }
+    }
+
+    return null
+  }
+
+  const addChordLyricLine = (blockId: string): ChordLyricLine | null => {
+    const block = findChordLyricBlock(blockId)
+    if (!block) {
+      return null
+    }
+
+    const line = createDefaultChordLyricLine()
+    block.lines.push(line)
+    touchDocument()
+    persist()
+
+    return line
+  }
+
+  const updateChordLyricLine = (blockId: string, lineId: string, patch: { lyric?: string; chord?: string }): void => {
+    const block = findChordLyricBlock(blockId)
+    if (!block) {
+      return
+    }
+
+    const line = block.lines.find((item) => item.id === lineId)
+    if (!line) {
+      return
+    }
+
+    if (!line.tokens[0]) {
+      line.tokens.push(createDefaultChordToken())
+    }
+
+    const targetToken = line.tokens[0] ?? createDefaultChordToken()
+    line.tokens[0] = {
+      id: targetToken.id,
+      lyric: patch.lyric ?? targetToken.lyric,
+      chord: patch.chord ?? targetToken.chord,
+    }
+
+    touchDocument()
+    persist()
+  }
+
+  const updateChordToken = (
+    blockId: string,
+    lineId: string,
+    tokenId: string,
+    patch: Partial<Pick<ChordToken, 'lyric' | 'chord'>>,
+  ): void => {
+    const block = findChordLyricBlock(blockId)
+    if (!block) {
+      return
+    }
+
+    const line = block.lines.find((item) => item.id === lineId)
+    if (!line) {
+      return
+    }
+
+    const tokenIndex = line.tokens.findIndex((item) => item.id === tokenId)
+    if (tokenIndex < 0) {
+      return
+    }
+
+    const currentToken = line.tokens[tokenIndex]
+    if (!currentToken) {
+      return
+    }
+    line.tokens[tokenIndex] = {
+      id: currentToken.id,
+      lyric: patch.lyric ?? currentToken.lyric,
+      chord: patch.chord ?? currentToken.chord,
+    }
+
+    touchDocument()
+    persist()
   }
 
   const addTabBlock = (sectionId: string): TabBlock | null => {
@@ -261,6 +355,9 @@ export const useEditorStore = defineStore('editor', () => {
     removeSection,
     addChordLyricBlock,
     addTabBlock,
+    addChordLyricLine,
+    updateChordLyricLine,
+    updateChordToken,
     hydrate,
     persist,
   }

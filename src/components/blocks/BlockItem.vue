@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import ChordLyricEditor from '../chord/ChordLyricEditor.vue'
 import { TEXTS } from '../../constants/texts'
 import type { SectionBlock } from '../../types'
 
@@ -20,8 +21,13 @@ const removeText = computed(() => TEXTS.addSection.replace('新增段落', '删�
 
 <template>
   <li class="block-item">
-    <span>{{ blockTypeText }}</span>
-    <button type="button" disabled>{{ removeText }}</button>
+    <div class="block-header">
+      <span>{{ blockTypeText }}</span>
+      <button type="button" disabled>{{ removeText }}</button>
+    </div>
+
+    <ChordLyricEditor v-if="block.kind === 'chord-lyric'" :block="block" />
+    <p v-else class="tab-placeholder">{{ TEXTS.tabLabel }}块编辑器（开发中）</p>
   </li>
 </template>
 
@@ -30,10 +36,20 @@ const removeText = computed(() => TEXTS.addSection.replace('新增段落', '删�
   border: 1px solid #d1d5db;
   border-radius: 6px;
   padding: 6px 8px;
+  display: grid;
+  gap: 8px;
+}
+
+.block-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+}
+
+.tab-placeholder {
+  margin: 0;
+  color: #6b7280;
 }
 
 button {
