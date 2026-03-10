@@ -31,6 +31,8 @@ const getSortedChords = (line: ChordLyricLine): PositionedChord[] => {
 }
 
 const persistLineStructureChange = (): void => {
+  // This component currently mutates block lines directly, then triggers one
+  // store write to keep document timestamp/persistence updated.
   const firstLine = props.block.lines[0]
   if (!firstLine) {
     return
@@ -56,6 +58,7 @@ const setLyricsInputRef = (lineId: string, element: Element | null): void => {
   lyricInputElements.value.set(lineId, target)
 }
 
+// Cache caret per line so toolbar/shortcut actions can insert chords reliably.
 const cacheLyricCaret = (lineId: string, selectionStart: number | null): void => {
   if (typeof selectionStart !== 'number' || !Number.isFinite(selectionStart)) {
     return
@@ -230,6 +233,7 @@ const handleAddChord = (line: ChordLyricLine): void => {
 }
 
 const handleLyricsKeydown = (line: ChordLyricLine, event: KeyboardEvent): void => {
+  // Enter creates a new line below current line for fast lyric authoring.
   if (event.key === 'Enter') {
     event.preventDefault()
     event.stopPropagation()
@@ -272,6 +276,7 @@ const handleChordInput = (lineId: string, chordId: string, event: Event): void =
 }
 
 const handleChordKeydown = (line: ChordLyricLine, chordId: string, event: KeyboardEvent): void => {
+  // Tab cycles chord inputs; at row end it creates the next chord.
   if (event.key === 'Tab') {
     const sortedChords = getSortedChords(line)
     const currentIndex = sortedChords.findIndex((item) => item.id === chordId)
@@ -366,6 +371,7 @@ const handleRemoveChord = (lineId: string, chordId: string): void => {
 }
 
 const handleGlobalShortcutKeydown = (event: KeyboardEvent): void => {
+  // Global capture ensures Cmd/Ctrl+K still works when browser shortcuts compete.
   if (event.defaultPrevented || !isInsertChordHotkey(event)) {
     return
   }

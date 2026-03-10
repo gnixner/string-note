@@ -42,6 +42,7 @@ const handleCellInput = (barId: string, stringId: string, columnIndex: number, e
   const raw = target.value.trim()
 
   if (!raw) {
+    // Empty input means clear this grid slot note.
     editorStore.updateTabNote(props.block.id, barId, stringId, columnIndex, null)
     return
   }
@@ -59,6 +60,7 @@ const handleCellInput = (barId: string, stringId: string, columnIndex: number, e
 }
 
 const handleCellKeydown = (barId: string, rowIndex: number, columnIndex: number, event: KeyboardEvent): void => {
+  // Basic arrow navigation keeps editing inside the 6 x 16 grid.
   if (event.key === 'ArrowLeft' && columnIndex > 0) {
     event.preventDefault()
     focusCell(barId, rowIndex, columnIndex - 1)
@@ -88,6 +90,7 @@ const handleAddBar = (): void => {
     addTabbar?: (blockId: string) => unknown
   }
 
+  // Keep compatibility with historical naming (`addTabbar`).
   const addTabBarAction =
     typeof compatibleStore.addTabBar === 'function' ? compatibleStore.addTabBar : compatibleStore.addTabbar
 

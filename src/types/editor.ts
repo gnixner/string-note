@@ -30,7 +30,9 @@ export interface SongMeta {
 
 export interface ChordLyricLine {
   id: string
+  // Full lyric content for one rendered line.
   lyrics: string
+  // Chords are positioned against lyric character slots.
   chords: PositionedChord[]
 }
 
@@ -58,6 +60,7 @@ export type FretValue = number | null
 
 export interface TabNote {
   id: string
+  // 0-based column index in one bar grid.
   columnIndex: number
   fret: FretValue
 }
@@ -70,6 +73,7 @@ export interface TabString {
 
 export interface TabBar {
   id: string
+  // Kept as base rhythm metadata for future rendering/print grouping.
   beatsPerBar: number
   subdivision: number
   strings: [TabString, TabString, TabString, TabString, TabString, TabString]
@@ -91,6 +95,7 @@ export interface SongSection {
 
 export interface SongDocument {
   id: string
+  // Used by hydrate/import compatibility checks.
   version: EditorSchemaVersion
   meta: SongMeta
   sections: SongSection[]

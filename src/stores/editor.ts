@@ -115,6 +115,7 @@ export const createDefaultDocument = (): SongDocument => {
   }
 }
 
+// Runtime V2 payload guard for localStorage/import replacement.
 const isCompatibleDocumentV2 = (value: unknown): value is SongDocument => {
   if (!value || typeof value !== 'object') {
     return false
@@ -130,6 +131,7 @@ const isCompatibleDocumentV2 = (value: unknown): value is SongDocument => {
   )
 }
 
+// Legacy payload guard used by v1 -> v2 migration.
 const isCompatibleDocumentV1 = (value: unknown): value is LegacySongDocumentV1 => {
   if (!value || typeof value !== 'object') {
     return false
@@ -220,6 +222,7 @@ const normalizePositionedChordsForMigration = (chords: PositionedChord[], lyrics
   return normalized
 }
 
+// Runtime normalization keeps unique positions by shifting to nearest free slot.
 const normalizePositionedChordsForRuntime = (chords: PositionedChord[], lyricsLength: number): PositionedChord[] => {
   const usedPositions = new Set<number>()
   const sorted = [...chords].sort((a, b) => a.position - b.position || a.id.localeCompare(b.id))
@@ -243,6 +246,7 @@ const normalizePositionedChordsForRuntime = (chords: PositionedChord[], lyricsLe
   return normalized
 }
 
+// Convert old token rows into new { lyrics + positioned chords } lines.
 const migrateChordLyricLineV1ToV2 = (legacyLine: LegacyChordLyricLineV1): ChordLyricLine => {
   const tokens = Array.isArray(legacyLine.tokens) ? (legacyLine.tokens as LegacyChordTokenV1[]) : []
   let cursor = 0
@@ -272,6 +276,7 @@ const migrateChordLyricLineV1ToV2 = (legacyLine: LegacyChordLyricLineV1): ChordL
   }
 }
 
+// Keep selection payload safe when old/invalid shapes are loaded.
 const migrateSelectionV1ToV2 = (legacySelection: unknown): EditorSelection => {
   if (!legacySelection || typeof legacySelection !== 'object') {
     return { kind: 'none' }
@@ -325,6 +330,7 @@ const migrateSelectionV1ToV2 = (legacySelection: unknown): EditorSelection => {
   return { kind: 'none' }
 }
 
+// Document-level migration entry used by hydrate/import fallback.
 const migrateDocumentV1ToV2 = (legacyDocument: LegacySongDocumentV1): SongDocument => {
   const fallbackMeta = createDefaultSongMeta()
   const migratedMeta: SongMeta = {
@@ -401,6 +407,7 @@ export const useEditorStore = defineStore('editor', () => {
   const document = ref<SongDocument>(createDefaultDocument())
   const selection = ref<EditorSelection>({ kind: 'none' })
 
+  // Persist both document and editor selection in one payload.
   const persist = (): void => {
     const payload: PersistedEditorState = {
       document: document.value,
@@ -438,6 +445,7 @@ export const useEditorStore = defineStore('editor', () => {
     }
   }
 
+  // Centralized timestamp update for document mutations.
   const touchDocument = (): void => {
     document.value.updatedAt = createNowIso()
   }
@@ -588,6 +596,7 @@ export const useEditorStore = defineStore('editor', () => {
     return null
   }
 
+  // Shared block lookup for tab updates/additions.
   const findTabBlock = (blockId: string): TabBlock | null => {
     for (const section of document.value.sections) {
       const block = section.blocks.find((item) => item.id === blockId && item.kind === 'tab')
@@ -776,6 +785,7 @@ export const useEditorStore = defineStore('editor', () => {
 
     const noteIndex = tabString.notes.findIndex((note) => note.columnIndex === columnIndex)
 
+    // Empty input removes existing note in that slot.
     if (fret === null) {
       if (noteIndex < 0) {
         return
@@ -787,6 +797,7 @@ export const useEditorStore = defineStore('editor', () => {
       return
     }
 
+    // Non-empty input updates or inserts a fret note.
     const sanitizedFret = Math.floor(fret)
     if (sanitizedFret < 0 || sanitizedFret > 24) {
       return
@@ -841,6 +852,7 @@ export const useEditorStore = defineStore('editor', () => {
       block.bars = []
     }
 
+    // Reassign array to keep deep updates predictable in all render paths.
     const bar = createDefaultTabBar()
     block.bars = [...block.bars, bar]
     touchDocument()

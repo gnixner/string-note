@@ -88,6 +88,7 @@ const getSlotPositionFromPointer = (lineId: string, lyricsLength: number, client
   }
 
   const relativeX = clientX - rect.left
+  // MVP mapping: pointer ratio -> lyric slot index (0..lyrics.length).
   const ratio = relativeX / rect.width
   const roughPosition = Math.round(ratio * lyricsLength)
   return clamp(roughPosition, 0, lyricsLength)
@@ -130,6 +131,7 @@ const handleDragEnd = (): void => {
     return
   }
 
+  // Store handles final position normalization/uniqueness.
   editorStore.updatePositionedChord(current.blockId, current.lineId, current.chordId, {
     position: finalPosition,
   })
