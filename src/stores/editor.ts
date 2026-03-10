@@ -218,6 +218,27 @@ export const useEditorStore = defineStore('editor', () => {
     persist()
   }
 
+  const removeBlock = (sectionId: string, blockId: string): void => {
+    const targetSection = document.value.sections.find((section) => section.id === sectionId)
+    if (!targetSection) {
+      return
+    }
+
+    const nextBlocks = targetSection.blocks.filter((block) => block.id !== blockId)
+    if (nextBlocks.length === targetSection.blocks.length) {
+      return
+    }
+
+    targetSection.blocks = nextBlocks
+
+    if ('blockId' in selection.value && selection.value.blockId === blockId) {
+      selection.value = { kind: 'section', sectionId }
+    }
+
+    touchDocument()
+    persist()
+  }
+
   const addChordLyricBlock = (sectionId: string): ChordLyricBlock | null => {
     const targetSection = document.value.sections.find((section) => section.id === sectionId)
     if (!targetSection) {
@@ -353,6 +374,7 @@ export const useEditorStore = defineStore('editor', () => {
     addSection,
     updateSection,
     removeSection,
+    removeBlock,
     addChordLyricBlock,
     addTabBlock,
     addChordLyricLine,

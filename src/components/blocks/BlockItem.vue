@@ -1,12 +1,17 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { storeToRefs } from 'pinia'
 import ChordLyricEditor from '../chord/ChordLyricEditor.vue'
 import { TEXTS } from '../../constants/texts'
+import { useEditorStore } from '../../stores/editor'
 import type { SectionBlock } from '../../types'
 
 const props = defineProps<{
   block: SectionBlock
 }>()
+
+const editorStore = useEditorStore()
+const { document } = storeToRefs(editorStore)
 
 const blockTypeText = computed(() => {
   if (props.block.kind === 'chord-lyric') {
@@ -16,14 +21,25 @@ const blockTypeText = computed(() => {
   return `${TEXTS.tabLabel}块`
 })
 
-const removeText = computed(() => TEXTS.addSection.replace('新增段落', '删除'))
+const sectionId = computed(() => {
+  const section = document.value.sections.find((item) => item.blocks.some((block) => block.id === props.block.id))
+  return section?.id ?? null
+})
+
+const handleRemoveBlock = (): void => {
+  if (!sectionId.value) {
+    return
+  }
+
+  editorStore.removeBlock(sectionId.value, props.block.id)
+}
 </script>
 
 <template>
   <li class="block-item">
     <div class="block-header">
       <span>{{ blockTypeText }}</span>
-      <button type="button" disabled>{{ removeText }}</button>
+      <button type="button" :disabled="!sectionId" @click="handleRemoveBlock">删除块</button>
     </div>
 
     <ChordLyricEditor v-if="block.kind === 'chord-lyric'" :block="block" />
