@@ -1,9 +1,26 @@
 <script setup lang="ts">
 import type { ChordLyricBlock, ChordLyricLine } from '../../types'
 
-defineProps<{
+const props = defineProps<{
   block: ChordLyricBlock
 }>()
+
+const FOCUS_CHORD_LINE_EVENT = 'string-note:focus-chord-line'
+
+const getPreviewLineDomId = (blockId: string, lineId: string): string => {
+  return `chord-preview-line-${blockId}-${lineId}`
+}
+
+const handleLineClick = (lineId: string): void => {
+  window.dispatchEvent(
+    new CustomEvent(FOCUS_CHORD_LINE_EVENT, {
+      detail: {
+        blockId: props.block.id,
+        lineId,
+      },
+    }),
+  )
+}
 
 const clamp = (value: number, min: number, max: number): number => {
   return Math.min(max, Math.max(min, value))
@@ -34,7 +51,15 @@ const getLyricsLine = (line: ChordLyricLine): string => {
 
 <template>
   <section class="chord-preview">
-    <div v-for="line in block.lines" :key="line.id" class="line-row">
+    <div
+      v-for="line in block.lines"
+      :id="getPreviewLineDomId(block.id, line.id)"
+      :key="line.id"
+      class="line-row"
+      role="button"
+      tabindex="0"
+      @click="handleLineClick(line.id)"
+    >
       <p class="chord-line">{{ getChordLine(line) }}</p>
       <p class="lyric-line">{{ getLyricsLine(line) }}</p>
     </div>
@@ -53,6 +78,12 @@ const getLyricsLine = (line: ChordLyricLine): string => {
   padding: 8px;
   overflow-x: auto;
   font-family: Menlo, Monaco, Consolas, 'Courier New', monospace;
+  cursor: pointer;
+}
+
+.line-row:hover {
+  border-color: #93c5fd;
+  background: #f8fbff;
 }
 
 .chord-line,

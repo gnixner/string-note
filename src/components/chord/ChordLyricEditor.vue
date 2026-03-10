@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { TEXTS } from '../../constants/texts'
 import { useEditorStore } from '../../stores/editor'
 import type { ChordLyricBlock, ChordLyricLine, PositionedChord } from '../../types'
@@ -10,6 +10,12 @@ const props = defineProps<{
 
 const editorStore = useEditorStore()
 const lyricInputElements = ref(new Map<string, HTMLInputElement>())
+const FOCUS_CHORD_LINE_EVENT = 'string-note:focus-chord-line'
+
+type FocusChordLinePayload = {
+  blockId?: unknown
+  lineId?: unknown
+}
 
 const createId = (): string => {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -45,6 +51,36 @@ const setLyricsInputRef = (lineId: string, element: Element | null): void => {
   }
 
   lyricInputElements.value.set(lineId, target)
+}
+
+const getEditorLineDomId = (blockId: string, lineId: string): string => {
+  return `chord-editor-line-${blockId}-${lineId}`
+}
+
+const getLyricsInputDomId = (blockId: string, lineId: string): string => {
+  return `chord-editor-lyrics-input-${blockId}-${lineId}`
+}
+
+const handleFocusFromPreview = (event: Event): void => {
+  const customEvent = event as CustomEvent<FocusChordLinePayload>
+  const payload = customEvent.detail
+  if (!payload || payload.blockId !== props.block.id || typeof payload.lineId !== 'string') {
+    return
+  }
+
+  const targetLineId = payload.lineId
+  const lineRow = document.getElementById(getEditorLineDomId(props.block.id, targetLineId))
+  lineRow?.scrollIntoView({
+    behavior: 'smooth',
+    block: 'center',
+  })
+
+  const lyricInput =
+    lyricInputElements.value.get(targetLineId) ??
+    (document.getElementById(getLyricsInputDomId(props.block.id, targetLineId)) as HTMLInputElement | null)
+
+  lyricInput?.focus()
+  lyricInput?.select()
 }
 
 const handleAddLine = (): void => {
@@ -114,6 +150,14 @@ const handlePositionInput = (line: ChordLyricLine, chordId: string, event: Event
 const handleRemoveChord = (lineId: string, chordId: string): void => {
   editorStore.removePositionedChord(props.block.id, lineId, chordId)
 }
+
+onMounted(() => {
+  window.addEventListener(FOCUS_CHORD_LINE_EVENT, handleFocusFromPreview as EventListener)
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener(FOCUS_CHORD_LINE_EVENT, handleFocusFromPreview as EventListener)
+})
 </script>
 
 <template>
@@ -124,10 +168,16 @@ const handleRemoveChord = (lineId: string, chordId: string): void => {
     </div>
 
     <div class="line-list">
-      <div v-for="line in block.lines" :key="line.id" class="line-item">
+      <div
+        v-for="line in block.lines"
+        :id="getEditorLineDomId(block.id, line.id)"
+        :key="line.id"
+        class="line-item"
+      >
         <label>
           <span>歌词</span>
           <input
+            :id="getLyricsInputDomId(block.id, line.id)"
             v-model="line.lyrics"
             type="text"
             :ref="(el) => setLyricsInputRef(line.id, el as Element | null)"
