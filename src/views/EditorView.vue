@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { onMounted } from 'vue'
+import { computed, onMounted } from 'vue'
+import { storeToRefs } from 'pinia'
 import SongMetaForm from '../components/meta/SongMetaForm.vue'
 import SongPreview from '../components/preview/SongPreview.vue'
 import SectionList from '../components/sections/SectionList.vue'
@@ -7,6 +8,19 @@ import { TEXTS } from '../constants/texts'
 import { useEditorStore } from '../stores/editor'
 
 const editorStore = useEditorStore()
+const { document: songDocument } = storeToRefs(editorStore)
+
+const sanitizedTitle = computed(() => {
+  const rawTitle = songDocument.value.meta.title?.trim() ?? ''
+  if (!rawTitle) {
+    return ''
+  }
+
+  return rawTitle
+    .replace(/[<>:"/\\|?*\u0000-\u001f]/g, '-')
+    .replace(/\s+/g, ' ')
+    .trim()
+})
 
 const handleCreateNewDocument = (): void => {
   const confirmed = window.confirm('确定要新建谱子吗？当前未保存的内容将被覆盖。')
@@ -15,6 +29,22 @@ const handleCreateNewDocument = (): void => {
   }
 
   editorStore.resetDocument()
+}
+
+const handleExportJson = (): void => {
+  const fileNameBase = sanitizedTitle.value || 'string-note-document'
+  const fileName = `${fileNameBase}.json`
+  const payload = JSON.stringify(songDocument.value, null, 2)
+
+  const blob = new Blob([payload], { type: 'application/json;charset=utf-8' })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = fileName
+  document.body.appendChild(link)
+  link.click()
+  document.body.removeChild(link)
+  URL.revokeObjectURL(url)
 }
 
 onMounted(() => {
@@ -30,7 +60,10 @@ onMounted(() => {
     <section class="editor-pane">
       <header class="panel-header">
         <h1>{{ TEXTS.editorTitle }}</h1>
-        <button type="button" class="new-doc-button" @click="handleCreateNewDocument">新建谱子</button>
+        <div class="header-actions">
+          <button type="button" class="header-button" @click="handleExportJson">导出 JSON</button>
+          <button type="button" class="header-button" @click="handleCreateNewDocument">新建谱子</button>
+        </div>
       </header>
 
       <SongMetaForm />
@@ -82,7 +115,12 @@ h2 {
   margin: 0 0 8px;
 }
 
-.new-doc-button {
+.header-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.header-button {
   border: 1px solid #9ca3af;
   border-radius: 6px;
   background: #f9fafb;
