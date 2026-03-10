@@ -182,6 +182,23 @@ const handleAddLine = (): void => {
   persistLineStructureChange()
 }
 
+const insertLineAfter = (lineId: string): string | null => {
+  const currentIndex = props.block.lines.findIndex((line) => line.id === lineId)
+  if (currentIndex < 0) {
+    return null
+  }
+
+  const newLineId = createId()
+  props.block.lines.splice(currentIndex + 1, 0, {
+    id: newLineId,
+    lyrics: '',
+    chords: [],
+  })
+  persistLineStructureChange()
+
+  return newLineId
+}
+
 const handleRemoveLine = (lineId: string): void => {
   if (props.block.lines.length <= 1) {
     return
@@ -213,6 +230,21 @@ const handleAddChord = (line: ChordLyricLine): void => {
 }
 
 const handleLyricsKeydown = (line: ChordLyricLine, event: KeyboardEvent): void => {
+  if (event.key === 'Enter') {
+    event.preventDefault()
+    event.stopPropagation()
+
+    const insertedLineId = insertLineAfter(line.id)
+    if (!insertedLineId) {
+      return
+    }
+
+    void nextTick(() => {
+      focusLyricsInput(insertedLineId)
+    })
+    return
+  }
+
   if (event.defaultPrevented) {
     return
   }
