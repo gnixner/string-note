@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import SectionPreview from './SectionPreview.vue'
 import { TEXTS } from '../../constants/texts'
@@ -24,6 +24,29 @@ const selectedSectionId = computed(() => {
 
   return selection.value.sectionId
 })
+
+const sectionsAreaRef = ref<HTMLElement | null>(null)
+
+watch(
+  selectedSectionId,
+  async (sectionId) => {
+    if (!sectionId) {
+      return
+    }
+
+    await nextTick()
+    const target = sectionsAreaRef.value?.querySelector<HTMLElement>(`[data-section-id="${sectionId}"]`)
+    if (!target) {
+      return
+    }
+
+    target.scrollIntoView({
+      behavior: 'smooth',
+      block: 'start',
+    })
+  },
+  { flush: 'post' },
+)
 </script>
 
 <template>
@@ -35,7 +58,7 @@ const selectedSectionId = computed(() => {
       <p>{{ TEXTS.beatUnit }}：{{ timeSignatureText }}</p>
     </header>
 
-    <section class="sections-area">
+    <section ref="sectionsAreaRef" class="sections-area">
       <SectionPreview
         v-for="section in document.sections"
         :key="section.id"

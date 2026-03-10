@@ -11,7 +11,7 @@ defineProps<{
 </script>
 
 <template>
-  <section :class="['section-preview', { selected: isSelected }]">
+  <section :data-section-id="section.id" :class="['section-preview', { selected: isSelected }]">
     <h3>
       {{ SECTION_LABELS[section.type] }}
       <span>· {{ section.title }}</span>
