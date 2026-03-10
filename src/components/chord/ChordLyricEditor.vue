@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { TEXTS } from '../../constants/texts'
 import { useEditorStore } from '../../stores/editor'
 import type { ChordLyricBlock, ChordLyricLine, PositionedChord } from '../../types'
@@ -77,6 +77,27 @@ const getLyricsInputDomId = (blockId: string, lineId: string): string => {
   return `chord-editor-lyrics-input-${blockId}-${lineId}`
 }
 
+const getChordInputDomId = (blockId: string, lineId: string, chordId: string): string => {
+  return `chord-editor-chord-input-${blockId}-${lineId}-${chordId}`
+}
+
+const focusLyricsInput = (lineId: string): void => {
+  const lyricInput =
+    lyricInputElements.value.get(lineId) ??
+    (document.getElementById(getLyricsInputDomId(props.block.id, lineId)) as HTMLInputElement | null)
+
+  lyricInput?.focus()
+  lyricInput?.select()
+}
+
+const focusChordInput = (lineId: string, chordId: string): void => {
+  const chordInput = document.getElementById(getChordInputDomId(props.block.id, lineId, chordId)) as
+    | HTMLInputElement
+    | null
+  chordInput?.focus()
+  chordInput?.select()
+}
+
 const handleFocusFromPreview = (event: Event): void => {
   const customEvent = event as CustomEvent<FocusChordLinePayload>
   const payload = customEvent.detail
@@ -91,12 +112,7 @@ const handleFocusFromPreview = (event: Event): void => {
     block: 'center',
   })
 
-  const lyricInput =
-    lyricInputElements.value.get(targetLineId) ??
-    (document.getElementById(getLyricsInputDomId(props.block.id, targetLineId)) as HTMLInputElement | null)
-
-  lyricInput?.focus()
-  lyricInput?.select()
+  focusLyricsInput(targetLineId)
 }
 
 const handleAddLine = (): void => {
@@ -142,6 +158,40 @@ const handleChordInput = (lineId: string, chordId: string, event: Event): void =
   const target = event.target as HTMLInputElement
   editorStore.updatePositionedChord(props.block.id, lineId, chordId, {
     chord: target.value,
+  })
+}
+
+const handleChordKeydown = (line: ChordLyricLine, chordId: string, event: KeyboardEvent): void => {
+  if (event.key !== 'Backspace' && event.key !== 'Delete') {
+    return
+  }
+
+  const target = event.target as HTMLInputElement
+  if (target.value !== '') {
+    return
+  }
+
+  const sortedChords = getSortedChords(line)
+  const currentIndex = sortedChords.findIndex((item) => item.id === chordId)
+  if (currentIndex < 0) {
+    return
+  }
+
+  const previousChordId = currentIndex > 0 ? sortedChords[currentIndex - 1]?.id ?? null : null
+  const nextChordId =
+    currentIndex < sortedChords.length - 1 ? sortedChords[currentIndex + 1]?.id ?? null : null
+  const preferredNeighborId = event.key === 'Backspace' ? previousChordId ?? nextChordId : nextChordId ?? previousChordId
+
+  event.preventDefault()
+  editorStore.removePositionedChord(props.block.id, line.id, chordId)
+
+  void nextTick(() => {
+    if (preferredNeighborId) {
+      focusChordInput(line.id, preferredNeighborId)
+      return
+    }
+
+    focusLyricsInput(line.id)
   })
 }
 
@@ -209,7 +259,13 @@ onBeforeUnmount(() => {
           <div v-for="chord in getSortedChords(line)" :key="chord.id" class="chord-item">
             <label class="chord-field chord-name">
               <span>和弦</span>
-              <input type="text" :value="chord.chord" @input="handleChordInput(line.id, chord.id, $event)" />
+              <input
+                :id="getChordInputDomId(block.id, line.id, chord.id)"
+                type="text"
+                :value="chord.chord"
+                @input="handleChordInput(line.id, chord.id, $event)"
+                @keydown="handleChordKeydown(line, chord.id, $event)"
+              />
             </label>
 
             <label class="chord-field chord-position">
