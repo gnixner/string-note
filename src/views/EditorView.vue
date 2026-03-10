@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted } from 'vue'
+import { ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import SongMetaForm from '../components/meta/SongMetaForm.vue'
 import SongPreview from '../components/preview/SongPreview.vue'
@@ -9,6 +10,7 @@ import { useEditorStore } from '../stores/editor'
 
 const editorStore = useEditorStore()
 const { document: songDocument } = storeToRefs(editorStore)
+const importInputRef = ref<HTMLInputElement | null>(null)
 
 const sanitizedTitle = computed(() => {
   const rawTitle = songDocument.value.meta.title?.trim() ?? ''
@@ -47,6 +49,32 @@ const handleExportJson = (): void => {
   URL.revokeObjectURL(url)
 }
 
+const handleImportJsonClick = (): void => {
+  importInputRef.value?.click()
+}
+
+const handleImportJsonChange = async (event: Event): Promise<void> => {
+  const target = event.target as HTMLInputElement
+  const file = target.files?.[0]
+  if (!file) {
+    return
+  }
+
+  try {
+    const text = await file.text()
+    const parsed = JSON.parse(text) as unknown
+    const imported = editorStore.replaceDocumentFromUnknown(parsed)
+
+    if (!imported) {
+      window.alert('文件格式不正确或版本不兼容')
+    }
+  } catch {
+    window.alert('文件格式不正确或版本不兼容')
+  } finally {
+    target.value = ''
+  }
+}
+
 onMounted(() => {
   const hydrated = editorStore.hydrate()
   if (!hydrated) {
@@ -61,10 +89,19 @@ onMounted(() => {
       <header class="panel-header">
         <h1>{{ TEXTS.editorTitle }}</h1>
         <div class="header-actions">
+          <button type="button" class="header-button" @click="handleImportJsonClick">导入 JSON</button>
           <button type="button" class="header-button" @click="handleExportJson">导出 JSON</button>
           <button type="button" class="header-button" @click="handleCreateNewDocument">新建谱子</button>
         </div>
       </header>
+
+      <input
+        ref="importInputRef"
+        class="hidden-file-input"
+        type="file"
+        accept="application/json,.json"
+        @change="handleImportJsonChange"
+      />
 
       <SongMetaForm />
       <SectionList />
@@ -118,6 +155,10 @@ h2 {
 .header-actions {
   display: flex;
   gap: 8px;
+}
+
+.hidden-file-input {
+  display: none;
 }
 
 .header-button {

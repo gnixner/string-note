@@ -453,6 +453,24 @@ export const useEditorStore = defineStore('editor', () => {
     persist()
   }
 
+  const replaceDocumentFromUnknown = (value: unknown): boolean => {
+    if (isCompatibleDocumentV2(value)) {
+      document.value = value
+      selection.value = { kind: 'none' }
+      persist()
+      return true
+    }
+
+    if (isCompatibleDocumentV1(value)) {
+      document.value = migrateDocumentV1ToV2(value)
+      selection.value = { kind: 'none' }
+      persist()
+      return true
+    }
+
+    return false
+  }
+
   const updateMeta = (patch: Partial<Omit<SongMeta, 'id'>>): void => {
     document.value.meta = {
       ...document.value.meta,
@@ -812,6 +830,7 @@ export const useEditorStore = defineStore('editor', () => {
     document,
     selection,
     createDefaultDocument,
+    replaceDocumentFromUnknown,
     resetDocument,
     updateMeta,
     selectSelection,
