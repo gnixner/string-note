@@ -154,6 +154,38 @@ const handleAddChord = (line: ChordLyricLine): void => {
   editorStore.addPositionedChord(props.block.id, line.id)
 }
 
+const handleLyricsKeydown = (line: ChordLyricLine, event: KeyboardEvent): void => {
+  if (event.isComposing) {
+    return
+  }
+
+  const isInsertChordHotkey = (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k'
+  if (!isInsertChordHotkey) {
+    return
+  }
+
+  event.preventDefault()
+
+  const target = event.target as HTMLInputElement
+  cacheLyricCaret(line.id, target.selectionStart)
+
+  const caretPosition = lyricCaretPositions.value.get(line.id)
+  const addedChord =
+    typeof caretPosition === 'number'
+      ? editorStore.addPositionedChord(props.block.id, line.id, {
+          position: Math.min(Math.max(caretPosition, 0), line.lyrics.length),
+        })
+      : editorStore.addPositionedChord(props.block.id, line.id)
+
+  if (!addedChord) {
+    return
+  }
+
+  void nextTick(() => {
+    focusChordInput(line.id, addedChord.id)
+  })
+}
+
 const handleChordInput = (lineId: string, chordId: string, event: Event): void => {
   const target = event.target as HTMLInputElement
   editorStore.updatePositionedChord(props.block.id, lineId, chordId, {
@@ -250,6 +282,7 @@ onBeforeUnmount(() => {
             @input="handleLyricsInput(line, $event)"
             @focus="handleLyricCaretEvent(line.id, $event)"
             @click="handleLyricCaretEvent(line.id, $event)"
+            @keydown="handleLyricsKeydown(line, $event)"
             @keyup="handleLyricCaretEvent(line.id, $event)"
             @select="handleLyricCaretEvent(line.id, $event)"
           />
