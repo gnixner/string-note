@@ -1,11 +1,10 @@
 <script setup lang="ts">
-import { computed } from 'vue'
 import { TEXTS } from '../../constants/texts'
-import type { TabBlock, TabString } from '../../types'
+import type { TabBar, TabBlock, TabString } from '../../types'
 
 const COLUMN_COUNT = 16
 
-const props = defineProps<{
+defineProps<{
   block: TabBlock
 }>()
 
@@ -18,15 +17,9 @@ const STRING_LABELS: Record<TabString['stringNumber'], string> = {
   6: 'E',
 }
 
-const firstBar = computed(() => props.block.bars[0] ?? null)
-
-const orderedStrings = computed(() => {
-  if (!firstBar.value) {
-    return [] as TabString[]
-  }
-
-  return [...firstBar.value.strings].sort((a, b) => a.stringNumber - b.stringNumber)
-})
+const getOrderedStrings = (bar: TabBar): TabString[] => {
+  return [...bar.strings].sort((a, b) => a.stringNumber - b.stringNumber)
+}
 
 const getCellText = (tabString: TabString, columnIndex: number): string => {
   const note = tabString.notes.find((item) => item.columnIndex === columnIndex)
@@ -42,16 +35,22 @@ const getCellText = (tabString: TabString, columnIndex: number): string => {
   <section class="tab-preview">
     <p class="block-title">{{ TEXTS.tabLabel }}</p>
 
-    <div v-if="firstBar" class="tab-scroll">
-      <div class="tab-grid">
-        <div v-for="tabString in orderedStrings" :key="tabString.id" class="tab-row">
-          <span class="string-label">{{ STRING_LABELS[tabString.stringNumber] }}|</span>
-          <div class="cells-row">
-            <span v-for="column in COLUMN_COUNT" :key="`${tabString.id}-${column}`" class="cell-text">
-              {{ getCellText(tabString, column - 1) }}
-            </span>
+    <div v-if="block.bars.length > 0" class="tab-scroll">
+      <div class="bars-grid">
+        <section v-for="(bar, barIndex) in block.bars" :key="bar.id" class="bar-group">
+          <p class="bar-label">小节 {{ barIndex + 1 }}</p>
+
+          <div class="tab-grid">
+            <div v-for="tabString in getOrderedStrings(bar)" :key="tabString.id" class="tab-row">
+              <span class="string-label">{{ STRING_LABELS[tabString.stringNumber] }}|</span>
+              <div class="cells-row">
+                <span v-for="column in COLUMN_COUNT" :key="`${tabString.id}-${column}`" class="cell-text">
+                  {{ getCellText(tabString, column - 1) }}
+                </span>
+              </div>
+            </div>
           </div>
-        </div>
+        </section>
       </div>
     </div>
 
@@ -71,15 +70,34 @@ const getCellText = (tabString: TabString, columnIndex: number): string => {
   color: #4b5563;
 }
 
+.tab-scroll {
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+
+.bars-grid {
+  display: flex;
+  gap: 12px;
+  min-width: fit-content;
+}
+
+.bar-group {
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  padding: 8px;
+  background: #ffffff;
+}
+
+.bar-label {
+  margin: 0 0 6px;
+  font-size: 12px;
+  color: #6b7280;
+}
+
 .tab-grid {
   display: grid;
   gap: 6px;
   min-width: fit-content;
-}
-
-.tab-scroll {
-  overflow-x: auto;
-  padding-bottom: 4px;
 }
 
 .tab-row {

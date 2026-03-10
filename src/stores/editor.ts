@@ -831,6 +831,20 @@ export const useEditorStore = defineStore('editor', () => {
     return block
   }
 
+  const addTabBar = (blockId: string): TabBar | null => {
+    const block = findTabBlock(blockId)
+    if (!block) {
+      return null
+    }
+
+    const bar = createDefaultTabBar()
+    block.bars.push(bar)
+    touchDocument()
+    persist()
+
+    return bar
+  }
+
   return {
     document,
     selection,
@@ -853,6 +867,7 @@ export const useEditorStore = defineStore('editor', () => {
     removePositionedChord,
     updateTabBar,
     updateTabNote,
+    addTabBar,
     hydrate,
     persist,
   }

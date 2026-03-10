@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { computed } from 'vue'
 import { TEXTS } from '../../constants/texts'
 import { useEditorStore } from '../../stores/editor'
 import type { TabBlock, TabString } from '../../types'
@@ -11,15 +10,14 @@ const props = defineProps<{
 const editorStore = useEditorStore()
 
 const COLUMN_COUNT = 16
+const STRING_COUNT = 6
 
-const firstBar = computed(() => props.block.bars[0] ?? null)
-
-const getCellId = (rowIndex: number, columnIndex: number): string => {
-  return `tab-cell-${props.block.id}-${rowIndex}-${columnIndex}`
+const getCellId = (barId: string, rowIndex: number, columnIndex: number): string => {
+  return `tab-cell-${props.block.id}-${barId}-${rowIndex}-${columnIndex}`
 }
 
-const focusCell = (rowIndex: number, columnIndex: number): void => {
-  const target = document.getElementById(getCellId(rowIndex, columnIndex)) as HTMLInputElement | null
+const focusCell = (barId: string, rowIndex: number, columnIndex: number): void => {
+  const target = document.getElementById(getCellId(barId, rowIndex, columnIndex)) as HTMLInputElement | null
   if (!target) {
     return
   }
@@ -37,17 +35,12 @@ const findNoteValue = (tabString: TabString, columnIndex: number): string => {
   return String(note.fret)
 }
 
-const handleCellInput = (tabString: TabString, columnIndex: number, event: Event): void => {
-  const bar = firstBar.value
-  if (!bar) {
-    return
-  }
-
+const handleCellInput = (barId: string, stringId: string, columnIndex: number, event: Event): void => {
   const target = event.target as HTMLInputElement
   const raw = target.value.trim()
 
   if (!raw) {
-    editorStore.updateTabNote(props.block.id, bar.id, tabString.id, columnIndex, null)
+    editorStore.updateTabNote(props.block.id, barId, stringId, columnIndex, null)
     return
   }
 
@@ -60,36 +53,36 @@ const handleCellInput = (tabString: TabString, columnIndex: number, event: Event
     return
   }
 
-  editorStore.updateTabNote(props.block.id, bar.id, tabString.id, columnIndex, fret)
+  editorStore.updateTabNote(props.block.id, barId, stringId, columnIndex, fret)
 }
 
-const handleCellKeydown = (rowIndex: number, columnIndex: number, event: KeyboardEvent): void => {
-  if (!firstBar.value) {
-    return
-  }
-
+const handleCellKeydown = (barId: string, rowIndex: number, columnIndex: number, event: KeyboardEvent): void => {
   if (event.key === 'ArrowLeft' && columnIndex > 0) {
     event.preventDefault()
-    focusCell(rowIndex, columnIndex - 1)
+    focusCell(barId, rowIndex, columnIndex - 1)
     return
   }
 
   if (event.key === 'ArrowRight' && columnIndex < COLUMN_COUNT - 1) {
     event.preventDefault()
-    focusCell(rowIndex, columnIndex + 1)
+    focusCell(barId, rowIndex, columnIndex + 1)
     return
   }
 
   if (event.key === 'ArrowUp' && rowIndex > 0) {
     event.preventDefault()
-    focusCell(rowIndex - 1, columnIndex)
+    focusCell(barId, rowIndex - 1, columnIndex)
     return
   }
 
-  if (event.key === 'ArrowDown' && rowIndex < firstBar.value.strings.length - 1) {
+  if (event.key === 'ArrowDown' && rowIndex < STRING_COUNT - 1) {
     event.preventDefault()
-    focusCell(rowIndex + 1, columnIndex)
+    focusCell(barId, rowIndex + 1, columnIndex)
   }
+}
+
+const handleAddBar = (): void => {
+  editorStore.addTabBar(props.block.id)
 }
 </script>
 
@@ -97,31 +90,41 @@ const handleCellKeydown = (rowIndex: number, columnIndex: number, event: Keyboar
   <section class="tab-editor">
     <div class="editor-header">
       <strong>{{ TEXTS.tabLabel }}块</strong>
-      <span>6 弦 × 16 列</span>
+      <span>6 弦 × 16 列 / 小节</span>
     </div>
 
-    <div v-if="firstBar" class="grid-wrapper">
-      <div v-for="(tabString, rowIndex) in firstBar.strings" :key="tabString.id" class="string-row">
-        <span class="string-label">{{ tabString.stringNumber }}弦</span>
+    <div v-if="block.bars.length > 0" class="bars-wrapper">
+      <section v-for="(bar, barIndex) in block.bars" :key="bar.id" class="bar-editor">
+        <p class="bar-title">小节 {{ barIndex + 1 }}</p>
 
-        <div class="cell-row">
-          <input
-            v-for="column in COLUMN_COUNT"
-            :id="getCellId(rowIndex, column - 1)"
-            :key="getCellId(rowIndex, column - 1)"
-            class="cell-input"
-            type="text"
-            inputmode="numeric"
-            maxlength="2"
-            :value="findNoteValue(tabString, column - 1)"
-            @input="handleCellInput(tabString, column - 1, $event)"
-            @keydown="handleCellKeydown(rowIndex, column - 1, $event)"
-          />
+        <div class="grid-wrapper">
+          <div v-for="(tabString, rowIndex) in bar.strings" :key="tabString.id" class="string-row">
+            <span class="string-label">{{ tabString.stringNumber }}弦</span>
+
+            <div class="cell-row">
+              <input
+                v-for="column in COLUMN_COUNT"
+                :id="getCellId(bar.id, rowIndex, column - 1)"
+                :key="getCellId(bar.id, rowIndex, column - 1)"
+                class="cell-input"
+                type="text"
+                inputmode="numeric"
+                maxlength="2"
+                :value="findNoteValue(tabString, column - 1)"
+                @input="handleCellInput(bar.id, tabString.id, column - 1, $event)"
+                @keydown="handleCellKeydown(bar.id, rowIndex, column - 1, $event)"
+              />
+            </div>
+          </div>
         </div>
-      </div>
+      </section>
     </div>
 
     <p v-else class="empty-text">{{ TEXTS.tabLabel }}块暂无小节数据</p>
+
+    <div class="editor-actions">
+      <button type="button" @click="handleAddBar">+ 新增小节</button>
+    </div>
   </section>
 </template>
 
@@ -136,6 +139,25 @@ const handleCellKeydown = (rowIndex: number, columnIndex: number, event: Keyboar
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+}
+
+.bars-wrapper {
+  display: grid;
+  gap: 10px;
+}
+
+.bar-editor {
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  padding: 8px;
+  display: grid;
+  gap: 8px;
+}
+
+.bar-title {
+  margin: 0;
+  font-size: 13px;
+  color: #4b5563;
 }
 
 .grid-wrapper {
@@ -168,6 +190,19 @@ const handleCellKeydown = (rowIndex: number, columnIndex: number, event: Keyboar
   padding: 4px;
   text-align: center;
   font-size: 12px;
+}
+
+.editor-actions {
+  display: flex;
+  justify-content: flex-start;
+}
+
+button {
+  border: 1px solid #9ca3af;
+  border-radius: 6px;
+  background: #f9fafb;
+  padding: 6px 10px;
+  cursor: pointer;
 }
 
 .empty-text {
