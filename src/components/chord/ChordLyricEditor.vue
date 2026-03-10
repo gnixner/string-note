@@ -10,6 +10,7 @@ const props = defineProps<{
 
 const editorStore = useEditorStore()
 const lyricInputElements = ref(new Map<string, HTMLInputElement>())
+const lyricCaretPositions = ref(new Map<string, number>())
 const FOCUS_CHORD_LINE_EVENT = 'string-note:focus-chord-line'
 
 type FocusChordLinePayload = {
@@ -40,6 +41,7 @@ const persistLineStructureChange = (): void => {
 
 const handleLyricsInput = (line: ChordLyricLine, event: Event): void => {
   const target = event.target as HTMLInputElement
+  cacheLyricCaret(line.id, target.selectionStart)
   editorStore.updateChordLyricLyrics(props.block.id, line.id, target.value)
 }
 
@@ -47,10 +49,24 @@ const setLyricsInputRef = (lineId: string, element: Element | null): void => {
   const target = element instanceof HTMLInputElement ? element : null
   if (!target) {
     lyricInputElements.value.delete(lineId)
+    lyricCaretPositions.value.delete(lineId)
     return
   }
 
   lyricInputElements.value.set(lineId, target)
+}
+
+const cacheLyricCaret = (lineId: string, selectionStart: number | null): void => {
+  if (typeof selectionStart !== 'number' || !Number.isFinite(selectionStart)) {
+    return
+  }
+
+  lyricCaretPositions.value.set(lineId, Math.max(0, Math.floor(selectionStart)))
+}
+
+const handleLyricCaretEvent = (lineId: string, event: Event): void => {
+  const target = event.target as HTMLInputElement
+  cacheLyricCaret(lineId, target.selectionStart)
 }
 
 const getEditorLineDomId = (blockId: string, lineId: string): string => {
@@ -103,13 +119,13 @@ const handleRemoveLine = (lineId: string): void => {
   }
 
   props.block.lines = nextLines
+  lyricCaretPositions.value.delete(lineId)
+  lyricInputElements.value.delete(lineId)
   persistLineStructureChange()
 }
 
 const handleAddChord = (line: ChordLyricLine): void => {
-  const lyricInput = lyricInputElements.value.get(line.id)
-  const isFocused = lyricInput && document.activeElement === lyricInput
-  const cursorPosition = isFocused ? lyricInput.selectionStart : null
+  const cursorPosition = lyricCaretPositions.value.get(line.id)
 
   if (typeof cursorPosition === 'number') {
     const clampedPosition = Math.min(Math.max(cursorPosition, 0), line.lyrics.length)
@@ -182,6 +198,10 @@ onBeforeUnmount(() => {
             type="text"
             :ref="(el) => setLyricsInputRef(line.id, el as Element | null)"
             @input="handleLyricsInput(line, $event)"
+            @focus="handleLyricCaretEvent(line.id, $event)"
+            @click="handleLyricCaretEvent(line.id, $event)"
+            @keyup="handleLyricCaretEvent(line.id, $event)"
+            @select="handleLyricCaretEvent(line.id, $event)"
           />
         </label>
 
