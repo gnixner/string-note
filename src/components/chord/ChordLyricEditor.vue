@@ -339,6 +339,32 @@ const handleChordInput = (lineId: string, chordId: string, event: Event): void =
   })
 }
 
+const removeChordWithFocus = (line: ChordLyricLine, chordId: string, prefer: 'previous' | 'next'): void => {
+  const sortedChords = getSortedChords(line)
+  const currentIndex = sortedChords.findIndex((item) => item.id === chordId)
+  if (currentIndex < 0) {
+    return
+  }
+
+  const previousChordId = currentIndex > 0 ? sortedChords[currentIndex - 1]?.id ?? null : null
+  const nextChordId =
+    currentIndex < sortedChords.length - 1 ? sortedChords[currentIndex + 1]?.id ?? null : null
+  const fallbackNeighborId = prefer === 'previous' ? nextChordId : previousChordId
+  const preferredNeighborId = prefer === 'previous' ? previousChordId : nextChordId
+
+  editorStore.removePositionedChord(props.block.id, line.id, chordId)
+
+  void nextTick(() => {
+    const focusTargetId = preferredNeighborId ?? fallbackNeighborId
+    if (focusTargetId) {
+      focusChordInput(line.id, focusTargetId)
+      return
+    }
+
+    focusLyricsInput(line.id)
+  })
+}
+
 const handleChordKeydown = (line: ChordLyricLine, chordId: string, event: KeyboardEvent): void => {
   // Tab cycles chord inputs; at row end it creates the next chord.
   if (event.key === 'Tab') {
@@ -379,7 +405,23 @@ const handleChordKeydown = (line: ChordLyricLine, chordId: string, event: Keyboa
     return
   }
 
-  if (event.key !== 'Backspace' && event.key !== 'Delete') {
+  // Delete removes current chord directly and focuses next neighbor.
+  if (event.key === 'Delete') {
+    event.preventDefault()
+    event.stopPropagation()
+    removeChordWithFocus(line, chordId, 'next')
+    return
+  }
+
+  // Ctrl + Backspace removes current chord directly and focuses previous neighbor.
+  if (event.key === 'Backspace' && event.ctrlKey) {
+    event.preventDefault()
+    event.stopPropagation()
+    removeChordWithFocus(line, chordId, 'previous')
+    return
+  }
+
+  if (event.key !== 'Backspace') {
     return
   }
 
@@ -388,28 +430,8 @@ const handleChordKeydown = (line: ChordLyricLine, chordId: string, event: Keyboa
     return
   }
 
-  const sortedChords = getSortedChords(line)
-  const currentIndex = sortedChords.findIndex((item) => item.id === chordId)
-  if (currentIndex < 0) {
-    return
-  }
-
-  const previousChordId = currentIndex > 0 ? sortedChords[currentIndex - 1]?.id ?? null : null
-  const nextChordId =
-    currentIndex < sortedChords.length - 1 ? sortedChords[currentIndex + 1]?.id ?? null : null
-  const preferredNeighborId = event.key === 'Backspace' ? previousChordId ?? nextChordId : nextChordId ?? previousChordId
-
   event.preventDefault()
-  editorStore.removePositionedChord(props.block.id, line.id, chordId)
-
-  void nextTick(() => {
-    if (preferredNeighborId) {
-      focusChordInput(line.id, preferredNeighborId)
-      return
-    }
-
-    focusLyricsInput(line.id)
-  })
+  removeChordWithFocus(line, chordId, 'previous')
 }
 
 const handlePositionInput = (line: ChordLyricLine, chordId: string, event: Event): void => {
