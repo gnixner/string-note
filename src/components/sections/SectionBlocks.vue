@@ -28,10 +28,25 @@ const handleAddRhythmLyricBlock = (): void => {
 
 <template>
   <section class="blocks-card">
-    <div class="blocks-actions">
-      <button type="button" @click="handleAddChordLyricBlock">+ {{ TEXTS.addChordLyricBlock }}</button>
-      <button type="button" @click="handleAddTabBlock">+ {{ TEXTS.addTabBlock }}</button>
-      <button type="button" @click="handleAddRhythmLyricBlock">+ 添加节奏谱块</button>
+    <div class="entry-group">
+      <p class="entry-title">主入口</p>
+      <div class="blocks-actions">
+        <button type="button" @click="handleAddChordLyricBlock">+ {{ TEXTS.addChordLyricBlock }}</button>
+      </div>
+    </div>
+
+    <div class="entry-group">
+      <p class="entry-title">高级功能</p>
+      <div class="blocks-actions">
+        <button type="button" @click="handleAddTabBlock">+ {{ TEXTS.addTabBlock }}</button>
+      </div>
+    </div>
+
+    <div class="entry-group entry-group-experimental">
+      <p class="entry-title">实验功能</p>
+      <div class="blocks-actions">
+        <button type="button" @click="handleAddRhythmLyricBlock">+ 节奏谱块（实验）</button>
+      </div>
     </div>
 
     <ul v-if="blocks.length > 0" class="block-list">
@@ -45,6 +60,23 @@ const handleAddRhythmLyricBlock = (): void => {
   margin-top: 8px;
   border-top: 1px dashed #d1d5db;
   padding-top: 8px;
+  display: grid;
+  gap: 8px;
+}
+
+.entry-group {
+  display: grid;
+  gap: 6px;
+}
+
+.entry-group-experimental .entry-title {
+  color: #92400e;
+}
+
+.entry-title {
+  margin: 0;
+  font-size: 12px;
+  color: #4b5563;
 }
 
 .blocks-actions {
