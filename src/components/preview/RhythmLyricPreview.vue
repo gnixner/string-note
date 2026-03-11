@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import type { RhythmLyricBlock } from '../../types'
 
 const props = defineProps<{
@@ -9,8 +9,39 @@ const props = defineProps<{
 const bars = computed(() => (Array.isArray(props.block.bars) ? props.block.bars : []))
 
 const FOCUS_RHYTHM_SLOT_EVENT = 'string-note:focus-rhythm-slot'
+const ACTIVATE_RHYTHM_SLOT_EVENT = 'string-note:activate-rhythm-slot'
+
+type ActivateRhythmSlotPayload = {
+  blockId?: unknown
+  barId?: unknown
+  slotId?: unknown
+}
+
+const activeSlotKey = ref<string | null>(null)
+
+const getSlotKey = (barId: string, slotId: string): string => `${barId}:${slotId}`
+
+const isActiveSlot = (barId: string, slotId: string): boolean => {
+  return activeSlotKey.value === getSlotKey(barId, slotId)
+}
+
+const handleActivateSlot = (event: Event): void => {
+  const customEvent = event as CustomEvent<ActivateRhythmSlotPayload>
+  const payload = customEvent.detail
+  if (
+    !payload ||
+    payload.blockId !== props.block.id ||
+    typeof payload.barId !== 'string' ||
+    typeof payload.slotId !== 'string'
+  ) {
+    return
+  }
+
+  activeSlotKey.value = getSlotKey(payload.barId, payload.slotId)
+}
 
 const handleSlotClick = (barId: string, slotId: string): void => {
+  activeSlotKey.value = getSlotKey(barId, slotId)
   window.dispatchEvent(
     new CustomEvent(FOCUS_RHYTHM_SLOT_EVENT, {
       detail: {
@@ -21,6 +52,14 @@ const handleSlotClick = (barId: string, slotId: string): void => {
     }),
   )
 }
+
+onMounted(() => {
+  window.addEventListener(ACTIVATE_RHYTHM_SLOT_EVENT, handleActivateSlot as EventListener)
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener(ACTIVATE_RHYTHM_SLOT_EVENT, handleActivateSlot as EventListener)
+})
 </script>
 
 <template>
@@ -34,7 +73,7 @@ const handleSlotClick = (barId: string, slotId: string): void => {
             <div
               v-for="slot in bar.slots"
               :key="slot.id"
-              class="slot-cell"
+              :class="['slot-cell', { active: isActiveSlot(bar.id, slot.id) }]"
               role="button"
               tabindex="0"
               @click="handleSlotClick(bar.id, slot.id)"
@@ -104,6 +143,11 @@ const handleSlotClick = (barId: string, slotId: string): void => {
 .slot-cell:hover {
   background: #f8fafc;
   box-shadow: inset 0 0 0 1px rgba(147, 197, 253, 0.6);
+}
+
+.slot-cell.active {
+  background: #eff6ff;
+  box-shadow: inset 0 0 0 1px rgba(96, 165, 250, 0.9);
 }
 
 .slots-row .slot-cell:first-child {

@@ -10,6 +10,7 @@ const props = defineProps<{
 
 const editorStore = useEditorStore()
 const FOCUS_RHYTHM_SLOT_EVENT = 'string-note:focus-rhythm-slot'
+const ACTIVATE_RHYTHM_SLOT_EVENT = 'string-note:activate-rhythm-slot'
 
 type FocusRhythmSlotPayload = {
   blockId?: unknown
@@ -47,6 +48,18 @@ const setLyricInputRef = (barId: string, slotId: string, element: Element | null
   lyricInputElements.value.set(key, target)
 }
 
+const emitActiveSlot = (barId: string, slotId: string): void => {
+  window.dispatchEvent(
+    new CustomEvent(ACTIVATE_RHYTHM_SLOT_EVENT, {
+      detail: {
+        blockId: props.block.id,
+        barId,
+        slotId,
+      },
+    }),
+  )
+}
+
 const focusRhythmSlot = (barId: string, slotId: string): void => {
   const slotElement = document.getElementById(getSlotDomId(props.block.id, barId, slotId))
   slotElement?.scrollIntoView({
@@ -80,12 +93,18 @@ const handleFocusFromPreview = (event: Event): void => {
 
 const handleChordInput = (barId: string, slotId: string, event: Event): void => {
   const target = event.target as HTMLInputElement
+  emitActiveSlot(barId, slotId)
   editorStore.updateRhythmSlot(props.block.id, barId, slotId, { chord: target.value })
 }
 
 const handleLyricInput = (barId: string, slotId: string, event: Event): void => {
   const target = event.target as HTMLInputElement
+  emitActiveSlot(barId, slotId)
   editorStore.updateRhythmSlot(props.block.id, barId, slotId, { lyric: target.value })
+}
+
+const handleSlotInteract = (barId: string, slotId: string): void => {
+  emitActiveSlot(barId, slotId)
 }
 
 const handleAddBar = (): void => {
@@ -123,7 +142,13 @@ onBeforeUnmount(() => {
 
             <label class="slot-field">
               <span>和弦</span>
-              <input type="text" :value="slot.chord" @input="handleChordInput(bar.id, slot.id, $event)" />
+              <input
+                type="text"
+                :value="slot.chord"
+                @click="handleSlotInteract(bar.id, slot.id)"
+                @focus="handleSlotInteract(bar.id, slot.id)"
+                @input="handleChordInput(bar.id, slot.id, $event)"
+              />
             </label>
 
             <label class="slot-field">
@@ -133,6 +158,8 @@ onBeforeUnmount(() => {
                 type="text"
                 :value="slot.lyric"
                 :ref="(el) => setLyricInputRef(bar.id, slot.id, el as Element | null)"
+                @click="handleSlotInteract(bar.id, slot.id)"
+                @focus="handleSlotInteract(bar.id, slot.id)"
                 @input="handleLyricInput(bar.id, slot.id, $event)"
               />
             </label>
