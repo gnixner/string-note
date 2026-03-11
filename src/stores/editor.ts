@@ -7,6 +7,9 @@ import type {
   EditorSchemaVersion,
   EditorSelection,
   PositionedChord,
+  RhythmBar,
+  RhythmLyricBlock,
+  RhythmSlot,
   SectionType,
   SongDocument,
   SongMeta,
@@ -84,6 +87,24 @@ const createDefaultTabBar = (): TabBar => ({
   beatsPerBar: 4,
   subdivision: 4,
   strings: createDefaultTabStrings(),
+})
+
+const createDefaultRhythmSlots = (beatsPerBar = 4, subdivision = 4): RhythmSlot[] => {
+  const totalSlots = Math.max(1, Math.floor(beatsPerBar) * Math.floor(subdivision))
+  return Array.from({ length: totalSlots }, (_, index): RhythmSlot => ({
+    id: createId(),
+    index,
+    chord: '',
+    lyric: '',
+  }))
+}
+
+const createDefaultRhythmBar = (beatsPerBar = 4, subdivision = 4): RhythmBar => ({
+  id: createId(),
+  beatsPerBar,
+  subdivision,
+  strings: createDefaultTabStrings(),
+  slots: createDefaultRhythmSlots(beatsPerBar, subdivision),
 })
 
 const createDefaultSongMeta = (): SongMeta => ({
@@ -619,6 +640,22 @@ export const useEditorStore = defineStore('editor', () => {
     return null
   }
 
+  const findRhythmLyricBlock = (blockId: string): RhythmLyricBlock | null => {
+    for (const section of document.value.sections) {
+      const block = section.blocks.find((item) => item.id === blockId && item.kind === 'rhythm-lyric')
+      if (
+        block &&
+        block.kind === 'rhythm-lyric' &&
+        'beatsPerBar' in block &&
+        'subdivision' in block
+      ) {
+        return block
+      }
+    }
+
+    return null
+  }
+
   const addChordLyricLine = (blockId: string): ChordLyricLine | null => {
     const block = findChordLyricBlock(blockId)
     if (!block) {
@@ -872,6 +909,78 @@ export const useEditorStore = defineStore('editor', () => {
     return bar
   }
 
+  const addRhythmLyricBlock = (sectionId: string): RhythmLyricBlock | null => {
+    const targetSection = document.value.sections.find((section) => section.id === sectionId)
+    if (!targetSection) {
+      return null
+    }
+
+    const beatsPerBar = 4
+    const subdivision = 4
+    const block: RhythmLyricBlock = {
+      id: createId(),
+      kind: 'rhythm-lyric',
+      beatsPerBar,
+      subdivision,
+      bars: [createDefaultRhythmBar(beatsPerBar, subdivision)],
+    }
+
+    targetSection.blocks.push(block)
+    touchDocument()
+    persist()
+
+    return block
+  }
+
+  const addRhythmBar = (blockId: string): RhythmBar | null => {
+    const block = findRhythmLyricBlock(blockId)
+    if (!block) {
+      return null
+    }
+
+    const beatsPerBar = block.beatsPerBar > 0 ? Math.floor(block.beatsPerBar) : 4
+    const subdivision = block.subdivision > 0 ? Math.floor(block.subdivision) : 4
+    const bar = createDefaultRhythmBar(beatsPerBar, subdivision)
+    block.bars = [...block.bars, bar]
+    touchDocument()
+    persist()
+
+    return bar
+  }
+
+  const updateRhythmSlot = (
+    blockId: string,
+    barId: string,
+    slotId: string,
+    patch: Partial<Pick<RhythmSlot, 'chord' | 'lyric'>>,
+  ): void => {
+    const block = findRhythmLyricBlock(blockId)
+    if (!block) {
+      return
+    }
+
+    const bar = block.bars.find((item) => item.id === barId)
+    if (!bar) {
+      return
+    }
+
+    const slot = bar.slots.find((item) => item.id === slotId)
+    if (!slot) {
+      return
+    }
+
+    if (typeof patch.chord === 'string') {
+      slot.chord = patch.chord
+    }
+
+    if (typeof patch.lyric === 'string') {
+      slot.lyric = patch.lyric
+    }
+
+    touchDocument()
+    persist()
+  }
+
   const transposeChordsByKeys = (
     fromKeyInput: string,
     toKeyInput: string,
@@ -950,6 +1059,9 @@ export const useEditorStore = defineStore('editor', () => {
     updateTabNote,
     addTabBar,
     addTabbar,
+    addRhythmLyricBlock,
+    addRhythmBar,
+    updateRhythmSlot,
     transposeChordsByKeys,
     hydrate,
     persist,

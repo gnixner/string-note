@@ -44,7 +44,7 @@ export interface PositionedChord {
   position: number
 }
 
-export type SectionBlockKind = 'chord-lyric' | 'tab'
+export type SectionBlockKind = 'chord-lyric' | 'tab' | 'rhythm-lyric'
 
 export interface SectionBlockBase {
   id: string
@@ -80,11 +80,29 @@ export interface TabBar {
 }
 
 export interface TabBlock extends SectionBlockBase {
-  kind: 'tab'
+  kind: 'tab' | 'rhythm-lyric'
   bars: TabBar[]
 }
 
-export type SectionBlock = ChordLyricBlock | TabBlock
+export interface RhythmSlot {
+  id: string
+  index: number
+  chord: string
+  lyric: string
+}
+
+export interface RhythmBar extends TabBar {
+  slots: RhythmSlot[]
+}
+
+export interface RhythmLyricBlock extends TabBlock {
+  kind: 'rhythm-lyric'
+  beatsPerBar: number
+  subdivision: number
+  bars: RhythmBar[]
+}
+
+export type SectionBlock = ChordLyricBlock | TabBlock | RhythmLyricBlock
 
 export interface SongSection {
   id: string
