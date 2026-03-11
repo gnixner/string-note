@@ -417,7 +417,6 @@ const migrateDocumentV1ToV2 = (legacyDocument: LegacySongDocumentV1): SongDocume
 export const useEditorStore = defineStore('editor', () => {
   const document = ref<SongDocument>(createDefaultDocument())
   const selection = ref<EditorSelection>({ kind: 'none' })
-  const previousSongKey = ref<string | null>(null)
 
   // Persist both document and editor selection in one payload.
   const persist = (): void => {
@@ -440,7 +439,6 @@ export const useEditorStore = defineStore('editor', () => {
       if (isPersistedEditorStateV2(parsed)) {
         document.value = parsed.document
         selection.value = migrateSelectionV1ToV2(parsed.selection)
-        previousSongKey.value = null
         return true
       }
 
@@ -450,7 +448,6 @@ export const useEditorStore = defineStore('editor', () => {
 
       document.value = migrateDocumentV1ToV2(parsed.document)
       selection.value = migrateSelectionV1ToV2(parsed.selection)
-      previousSongKey.value = null
       persist()
       return true
     } catch {
@@ -472,7 +469,6 @@ export const useEditorStore = defineStore('editor', () => {
     }
 
     selection.value = { kind: 'none' }
-    previousSongKey.value = null
     persist()
   }
 
@@ -485,7 +481,6 @@ export const useEditorStore = defineStore('editor', () => {
     if (isCompatibleDocumentV2(candidate)) {
       document.value = candidate
       selection.value = { kind: 'none' }
-      previousSongKey.value = null
       persist()
       return true
     }
@@ -493,7 +488,6 @@ export const useEditorStore = defineStore('editor', () => {
     if (isCompatibleDocumentV1(candidate)) {
       document.value = migrateDocumentV1ToV2(candidate)
       selection.value = { kind: 'none' }
-      previousSongKey.value = null
       persist()
       return true
     }
@@ -502,11 +496,6 @@ export const useEditorStore = defineStore('editor', () => {
   }
 
   const updateMeta = (patch: Partial<Omit<SongMeta, 'id'>>): void => {
-    if (typeof patch.key === 'string' && patch.key !== document.value.meta.key) {
-      const currentKey = document.value.meta.key.trim()
-      previousSongKey.value = currentKey ? currentKey : null
-    }
-
     document.value.meta = {
       ...document.value.meta,
       ...patch,
@@ -883,13 +872,17 @@ export const useEditorStore = defineStore('editor', () => {
     return bar
   }
 
-  const transposeChordsByCurrentKey = (): { ok: true } | { ok: false; reason: 'missing-to-key' | 'missing-from-key' | 'invalid-key' | 'same-key' } => {
-    const toKey = document.value.meta.key.trim()
+  const transposeChordsByKeys = (
+    fromKeyInput: string,
+    toKeyInput: string,
+  ): { ok: true } | { ok: false; reason: 'missing-to-key' | 'missing-from-key' | 'invalid-key' | 'same-key' } => {
+    const fromKey = fromKeyInput.trim()
+    const toKey = toKeyInput.trim()
+
     if (!toKey) {
       return { ok: false, reason: 'missing-to-key' }
     }
 
-    const fromKey = previousSongKey.value?.trim() ?? ''
     if (!fromKey) {
       return { ok: false, reason: 'missing-from-key' }
     }
@@ -921,7 +914,10 @@ export const useEditorStore = defineStore('editor', () => {
       }
     }
 
-    previousSongKey.value = toKey
+    document.value.meta = {
+      ...document.value.meta,
+      key: toKey,
+    }
     touchDocument()
     persist()
     return { ok: true }
@@ -954,7 +950,7 @@ export const useEditorStore = defineStore('editor', () => {
     updateTabNote,
     addTabBar,
     addTabbar,
-    transposeChordsByCurrentKey,
+    transposeChordsByKeys,
     hydrate,
     persist,
   }

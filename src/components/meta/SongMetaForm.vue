@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import { TEXTS } from '../../constants/texts'
 import { useEditorStore } from '../../stores/editor'
@@ -6,6 +7,8 @@ import type { TimeSignature } from '../../types'
 
 const editorStore = useEditorStore()
 const { document } = storeToRefs(editorStore)
+const targetKey = ref('')
+const TARGET_KEY_OPTIONS = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'] as const
 
 const createDefaultTimeSignature = (): TimeSignature => ({
   beatsPerBar: 4,
@@ -66,30 +69,47 @@ const onCapoInput = (event: Event): void => {
   editorStore.updateMeta({ capo: Math.floor(parsed) })
 }
 
-const handleTransposeByCurrentKey = (): void => {
-  const currentKey = document.value.meta.key.trim()
-  if (!currentKey) {
-    window.alert('请先填写调式后再转调。')
+const handleTransposeChords = (): void => {
+  const fromKey = document.value.meta.key.trim()
+  const toKey = targetKey.value.trim()
+
+  if (!fromKey) {
+    window.alert('请先填写当前调式后再转调。')
     return
   }
 
-  const confirmed = window.confirm('确定要按当前调式转调整份曲谱中的和弦吗？')
+  if (!toKey) {
+    window.alert('请先选择目标调式。')
+    return
+  }
+
+  if (fromKey === toKey) {
+    window.alert('当前调式与目标调式一致，无需转调。')
+    return
+  }
+
+  const confirmed = window.confirm(`确定要将曲谱中的和弦从 ${fromKey} 调转为 ${toKey} 调吗？`)
   if (!confirmed) {
     return
   }
 
-  const result = editorStore.transposeChordsByCurrentKey()
+  const result = editorStore.transposeChordsByKeys(fromKey, toKey)
   if (result.ok) {
     return
   }
 
   if (result.reason === 'missing-from-key') {
-    window.alert('缺少可用的旧调式参考，请先设置原调后再修改调式。')
+    window.alert('缺少当前调式，无法执行转调。')
+    return
+  }
+
+  if (result.reason === 'missing-to-key') {
+    window.alert('缺少目标调式，无法执行转调。')
     return
   }
 
   if (result.reason === 'invalid-key') {
-    window.alert('调式格式无法识别，请使用如 C、D、F#、Bb。')
+    window.alert('调式格式无法识别，请使用如 C、D、F#。')
     return
   }
 
@@ -135,12 +155,22 @@ const onBeatUnitChange = (event: Event): void => {
     </label>
 
     <label class="field-row">
-      <span>调式</span>
+      <span>当前调式</span>
       <input type="text" :value="document.meta.key" @input="onKeyInput" />
     </label>
 
+    <label class="field-row">
+      <span>目标调式</span>
+      <select v-model="targetKey">
+        <option value="">请选择目标调式</option>
+        <option v-for="keyOption in TARGET_KEY_OPTIONS" :key="keyOption" :value="keyOption">
+          {{ keyOption }}
+        </option>
+      </select>
+    </label>
+
     <div class="field-row">
-      <button type="button" @click="handleTransposeByCurrentKey">按当前调式转调和弦</button>
+      <button type="button" @click="handleTransposeChords">转调和弦</button>
     </div>
 
     <label class="field-row">
