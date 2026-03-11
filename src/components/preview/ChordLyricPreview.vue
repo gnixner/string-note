@@ -192,6 +192,7 @@ onBeforeUnmount(() => {
           v-for="chord in getSortedChords(line)"
           :key="chord.id"
           class="chord-chip"
+          data-drag-hint="拖动调整位置"
           :class="{
             dragging:
               dragState &&
@@ -260,6 +261,27 @@ onBeforeUnmount(() => {
   cursor: grab;
   background: rgba(209, 213, 219, 0.35);
   user-select: none;
+}
+
+.chord-chip:hover {
+  background: rgba(147, 197, 253, 0.6);
+  box-shadow: 0 0 0 1px rgba(59, 130, 246, 0.45);
+}
+
+.chord-chip:hover::after {
+  content: attr(data-drag-hint);
+  position: absolute;
+  top: -24px;
+  left: 0;
+  white-space: nowrap;
+  font-size: 11px;
+  line-height: 1;
+  color: #1f2937;
+  background: #dbeafe;
+  border: 1px solid #93c5fd;
+  border-radius: 4px;
+  padding: 3px 6px;
+  pointer-events: none;
 }
 
 .chord-chip:active {
