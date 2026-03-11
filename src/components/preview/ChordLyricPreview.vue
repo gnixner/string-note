@@ -178,7 +178,12 @@ onBeforeUnmount(() => {
       v-for="line in block.lines"
       :id="getPreviewLineDomId(block.id, line.id)"
       :key="line.id"
-      class="line-row"
+      :class="[
+        'line-row',
+        {
+          'drag-active': dragState && dragState.lineId === line.id,
+        },
+      ]"
       role="button"
       tabindex="0"
       @click="handleLineClick(line.id)"
@@ -204,6 +209,13 @@ onBeforeUnmount(() => {
         >
           {{ chord.chord }}
         </span>
+
+        <span
+          v-if="dragState && dragState.lineId === line.id"
+          class="position-guide"
+          :style="{ left: `${dragState.draftPosition}ch` }"
+          aria-hidden="true"
+        />
       </div>
       <p class="lyric-line">{{ getLyricsLine(line) }}</p>
     </div>
@@ -221,42 +233,20 @@ onBeforeUnmount(() => {
   isolation: isolate;
   border: 1px solid #e5e7eb;
   border-radius: 6px;
-  padding: 24px 8px 8px;
+  padding: 8px;
   overflow-x: auto;
   font-family: Menlo, Monaco, Consolas, 'Courier New', monospace;
   cursor: pointer;
   background: #ffffff;
 }
 
-.line-row::after {
-  content: '';
-  position: absolute;
-  top: 6px;
-  right: 8px;
-  font-size: 11px;
-  line-height: 1;
-  color: #475569;
-  background: #f1f5f9;
-  border: 1px solid #cbd5e1;
-  border-radius: 4px;
-  padding: 3px 6px;
-  opacity: 0;
-  transform: translateY(-2px);
-  transition: opacity 0.14s ease, transform 0.14s ease;
-  pointer-events: none;
-  z-index: 4;
-}
-
-.line-row:has(.chord-chip:hover)::after,
-.line-row:has(.chord-chip.dragging)::after {
-  content: '拖动调整位置';
-  opacity: 1;
-  transform: translateY(0);
-}
-
 .line-row:hover {
   border-color: #d1d5db;
   background: #f8fafc;
+}
+
+.line-row.drag-active {
+  background: rgba(0, 0, 0, 0.03);
 }
 
 .chord-line,
@@ -308,9 +298,23 @@ onBeforeUnmount(() => {
 }
 
 .chord-chip.dragging {
-  opacity: 0.7;
-  background: rgba(147, 197, 253, 0.66);
-  box-shadow: inset 0 0 0 1px rgba(37, 99, 235, 0.42);
+  opacity: 0.9;
+  cursor: grabbing;
+  transform: scale(1.05);
+  background: rgba(147, 197, 253, 0.75);
+  box-shadow:
+    inset 0 0 0 1px rgba(37, 99, 235, 0.42),
+    0 2px 6px rgba(15, 23, 42, 0.16);
   z-index: 4;
+}
+
+.position-guide {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: rgba(37, 99, 235, 0.6);
+  pointer-events: none;
+  z-index: 3;
 }
 </style>
