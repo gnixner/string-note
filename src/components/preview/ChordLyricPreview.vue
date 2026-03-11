@@ -36,6 +36,8 @@ type DragState = {
   lyricsLength: number
   startPosition: number
   draftPosition: number
+  pointerStartX: number
+  hasMoved: boolean
 }
 
 const lineTrackElements = ref(new Map<string, HTMLDivElement>())
@@ -88,9 +90,14 @@ const getSlotPositionFromPointer = (lineId: string, lyricsLength: number, client
   }
 
   const relativeX = clientX - rect.left
-  // MVP mapping: pointer ratio -> lyric slot index (0..lyrics.length).
-  const ratio = relativeX / rect.width
-  const roughPosition = Math.round(ratio * lyricsLength)
+  const slotCount = lyricsLength + 1
+  const slotWidth = rect.width / slotCount
+  if (slotWidth <= 0) {
+    return null
+  }
+
+  // Use slot start (floor) to avoid off-by-one when clicking inside current slot.
+  const roughPosition = Math.floor(relativeX / slotWidth)
   return clamp(roughPosition, 0, lyricsLength)
 }
 
@@ -106,6 +113,12 @@ const handleDragMove = (event: MouseEvent): void => {
     return
   }
 
+  const movedDistance = Math.abs(event.clientX - current.pointerStartX)
+  const hasCrossedThreshold = movedDistance >= 4
+  if (!current.hasMoved && !hasCrossedThreshold) {
+    return
+  }
+
   const nextPosition = getSlotPositionFromPointer(current.lineId, current.lyricsLength, event.clientX)
   if (nextPosition === null) {
     return
@@ -113,6 +126,7 @@ const handleDragMove = (event: MouseEvent): void => {
 
   dragState.value = {
     ...current,
+    hasMoved: true,
     draftPosition: nextPosition,
   }
 }
@@ -123,6 +137,11 @@ const handleDragEnd = (): void => {
   dragState.value = null
 
   if (!current) {
+    return
+  }
+
+  // Treat small click/no-move as click, not drag update.
+  if (!current.hasMoved) {
     return
   }
 
@@ -145,17 +164,17 @@ const handleChordMouseDown = (line: ChordLyricLine, chordId: string, position: n
   event.preventDefault()
   event.stopPropagation()
 
-  const initialPosition =
-    getSlotPositionFromPointer(line.id, line.lyrics.length, event.clientX) ??
-    clamp(Math.floor(position), 0, line.lyrics.length)
+  const normalizedStartPosition = clamp(Math.floor(position), 0, line.lyrics.length)
 
   dragState.value = {
     blockId: props.block.id,
     lineId: line.id,
     chordId,
     lyricsLength: line.lyrics.length,
-    startPosition: clamp(Math.floor(position), 0, line.lyrics.length),
-    draftPosition: initialPosition,
+    startPosition: normalizedStartPosition,
+    draftPosition: normalizedStartPosition,
+    pointerStartX: event.clientX,
+    hasMoved: false,
   }
 
   document.body.style.setProperty('user-select', 'none')
