@@ -5,6 +5,7 @@ import type { ChordLyricBlock, ChordLyricLine } from '../../types'
 
 const props = defineProps<{
   block: ChordLyricBlock
+  sectionId: string
 }>()
 const editorStore = useEditorStore()
 
@@ -14,7 +15,18 @@ const getPreviewLineDomId = (blockId: string, lineId: string): string => {
   return `chord-preview-line-${blockId}-${lineId}`
 }
 
+const ensureSectionSelected = (): void => {
+  const currentSelection = editorStore.selection
+  if (currentSelection.kind === 'section' && currentSelection.sectionId === props.sectionId) {
+    return
+  }
+
+  editorStore.selectSelection({ kind: 'section', sectionId: props.sectionId })
+}
+
 const handleLineClick = (lineId: string): void => {
+  ensureSectionSelected()
+
   window.dispatchEvent(
     new CustomEvent(FOCUS_CHORD_LINE_EVENT, {
       detail: {
@@ -164,6 +176,7 @@ const handleChordMouseDown = (line: ChordLyricLine, chordId: string, position: n
     return
   }
 
+  ensureSectionSelected()
   event.preventDefault()
   event.stopPropagation()
 
@@ -190,6 +203,8 @@ const getLyricsLine = (line: ChordLyricLine): string => {
 }
 
 const handleChordClick = (lineId: string, chordId: string): void => {
+  ensureSectionSelected()
+
   // Skip focus dispatch when the previous action is a real drag.
   if (Date.now() - lastDragEndAt.value < 150) {
     return

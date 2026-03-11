@@ -10,7 +10,7 @@ import { useEditorStore } from '../stores/editor'
 
 const editorStore = useEditorStore()
 const router = useRouter()
-const { document: songDocument } = storeToRefs(editorStore)
+const { document: songDocument, selection } = storeToRefs(editorStore)
 const importInputRef = ref<HTMLInputElement | null>(null)
 
 const sanitizedTitle = computed(() => {
@@ -56,6 +56,21 @@ const handleImportJsonClick = (): void => {
 
 const handleOpenPreviewPage = (): void => {
   void router.push('/preview')
+}
+
+const handleLayoutClick = (event: MouseEvent): void => {
+  const target = event.target
+  if (!(target instanceof Element)) {
+    return
+  }
+
+  if (target.closest('[data-section-id]')) {
+    return
+  }
+
+  if (selection.value.kind !== 'none') {
+    editorStore.clearSelection()
+  }
 }
 
 const handleImportJsonError = (): void => {
@@ -120,7 +135,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <main class="editor-layout">
+  <main class="editor-layout" @click="handleLayoutClick">
     <section class="editor-pane">
       <header class="panel-header">
         <h1>{{ TEXTS.editorTitle }}</h1>

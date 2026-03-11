@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { storeToRefs } from 'pinia'
 import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { TEXTS } from '../../constants/texts'
 import { useEditorStore } from '../../stores/editor'
@@ -52,6 +53,7 @@ const COMMON_CHORD_SUGGESTIONS = [
 ] as const
 
 const editorStore = useEditorStore()
+const { document: songDocument, selection } = storeToRefs(editorStore)
 const lyricInputElements = ref(new Map<string, HTMLInputElement>())
 const lyricCaretPositions = ref(new Map<string, number>())
 const FOCUS_CHORD_LINE_EVENT = 'string-note:focus-chord-line'
@@ -74,6 +76,25 @@ const getSortedChords = (line: ChordLyricLine): PositionedChord[] => {
   return [...line.chords].sort((a, b) => a.position - b.position)
 }
 
+const findSectionIdByBlockId = (blockId: string): string | null => {
+  const section = songDocument.value.sections.find((item) => item.blocks.some((block) => block.id === blockId))
+  return section?.id ?? null
+}
+
+const ensureSectionSelected = (): string | null => {
+  const sectionId = findSectionIdByBlockId(props.block.id)
+  if (!sectionId) {
+    return null
+  }
+
+  if (selection.value.kind === 'section' && selection.value.sectionId === sectionId) {
+    return sectionId
+  }
+
+  editorStore.selectSelection({ kind: 'section', sectionId })
+  return sectionId
+}
+
 const persistLineStructureChange = (): void => {
   // This component currently mutates block lines directly, then triggers one
   // store write to keep document timestamp/persistence updated.
@@ -86,6 +107,7 @@ const persistLineStructureChange = (): void => {
 }
 
 const handleLyricsInput = (line: ChordLyricLine, event: Event): void => {
+  ensureSectionSelected()
   const target = event.target as HTMLInputElement
   cacheLyricCaret(line.id, target.selectionStart)
   editorStore.updateChordLyricLyrics(props.block.id, line.id, target.value)
@@ -114,6 +136,11 @@ const cacheLyricCaret = (lineId: string, selectionStart: number | null): void =>
 const handleLyricCaretEvent = (lineId: string, event: Event): void => {
   const target = event.target as HTMLInputElement
   cacheLyricCaret(lineId, target.selectionStart)
+}
+
+const handleLyricsInteract = (lineId: string, event: Event): void => {
+  ensureSectionSelected()
+  handleLyricCaretEvent(lineId, event)
 }
 
 const getEditorLineDomId = (blockId: string, lineId: string): string => {
@@ -237,6 +264,7 @@ const handleFocusFromPreview = (event: Event): void => {
 }
 
 const handleAddLine = (): void => {
+  ensureSectionSelected()
   props.block.lines.push({
     id: createId(),
     lyrics: '',
@@ -263,6 +291,7 @@ const insertLineAfter = (lineId: string): string | null => {
 }
 
 const handleRemoveLine = (lineId: string): void => {
+  ensureSectionSelected()
   if (props.block.lines.length <= 1) {
     return
   }
@@ -279,6 +308,7 @@ const handleRemoveLine = (lineId: string): void => {
 }
 
 const handleAddChord = (line: ChordLyricLine): void => {
+  ensureSectionSelected()
   const cursorPosition = lyricCaretPositions.value.get(line.id)
 
   if (typeof cursorPosition === 'number') {
@@ -295,6 +325,7 @@ const handleAddChord = (line: ChordLyricLine): void => {
 const handleLyricsKeydown = (line: ChordLyricLine, event: KeyboardEvent): void => {
   // Enter creates a new line below current line for fast lyric authoring.
   if (event.key === 'Enter') {
+    ensureSectionSelected()
     event.preventDefault()
     event.stopPropagation()
 
@@ -317,6 +348,7 @@ const handleLyricsKeydown = (line: ChordLyricLine, event: KeyboardEvent): void =
     return
   }
 
+  ensureSectionSelected()
   event.preventDefault()
   event.stopPropagation()
 
@@ -345,6 +377,7 @@ const normalizeChordInput = (raw: string): string => {
 }
 
 const handleChordInput = (lineId: string, chordId: string, event: Event): void => {
+  ensureSectionSelected()
   const target = event.target as HTMLInputElement
   const normalizedValue = normalizeChordInput(target.value)
   if (normalizedValue !== target.value) {
@@ -356,7 +389,12 @@ const handleChordInput = (lineId: string, chordId: string, event: Event): void =
   })
 }
 
+const handleChordInteract = (): void => {
+  ensureSectionSelected()
+}
+
 const removeChordWithFocus = (line: ChordLyricLine, chordId: string, prefer: 'previous' | 'next'): void => {
+  ensureSectionSelected()
   const sortedChords = getSortedChords(line)
   const currentIndex = sortedChords.findIndex((item) => item.id === chordId)
   if (currentIndex < 0) {
@@ -452,6 +490,7 @@ const handleChordKeydown = (line: ChordLyricLine, chordId: string, event: Keyboa
 }
 
 const handlePositionInput = (line: ChordLyricLine, chordId: string, event: Event): void => {
+  ensureSectionSelected()
   const target = event.target as HTMLInputElement
   const raw = target.value.trim()
 
@@ -470,6 +509,7 @@ const handlePositionInput = (line: ChordLyricLine, chordId: string, event: Event
 }
 
 const handleRemoveChord = (lineId: string, chordId: string): void => {
+  ensureSectionSelected()
   editorStore.removePositionedChord(props.block.id, lineId, chordId)
 }
 
@@ -522,8 +562,8 @@ onBeforeUnmount(() => {
             type="text"
             :ref="(el) => setLyricsInputRef(line.id, el as Element | null)"
             @input="handleLyricsInput(line, $event)"
-            @focus="handleLyricCaretEvent(line.id, $event)"
-            @click="handleLyricCaretEvent(line.id, $event)"
+            @focus="handleLyricsInteract(line.id, $event)"
+            @click="handleLyricsInteract(line.id, $event)"
             @keydown="handleLyricsKeydown(line, $event)"
             @keyup="handleLyricCaretEvent(line.id, $event)"
             @select="handleLyricCaretEvent(line.id, $event)"
@@ -540,6 +580,8 @@ onBeforeUnmount(() => {
                 :list="chordAutocompleteListId"
                 :value="chord.chord"
                 @input="handleChordInput(line.id, chord.id, $event)"
+                @focus="handleChordInteract"
+                @click="handleChordInteract"
                 @keydown="handleChordKeydown(line, chord.id, $event)"
               />
             </label>

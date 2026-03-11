@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useEditorStore } from '../../stores/editor'
 import { SECTION_LABELS } from '../../constants/sectionLabels'
 import ChordLyricPreview from './ChordLyricPreview.vue'
 import TabPreviewGrid from './TabPreviewGrid.vue'
@@ -8,10 +9,20 @@ defineProps<{
   section: SongSection
   isSelected?: boolean
 }>()
+
+const editorStore = useEditorStore()
+
+const handleSelectSection = (sectionId: string): void => {
+  editorStore.selectSelection({ kind: 'section', sectionId })
+}
 </script>
 
 <template>
-  <section :data-section-id="section.id" :class="['section-preview', { selected: isSelected }]">
+  <section
+    :data-section-id="section.id"
+    :class="['section-preview', { selected: isSelected }]"
+    @click="handleSelectSection(section.id)"
+  >
     <h3>
       {{ SECTION_LABELS[section.type] }}
       <span>· {{ section.title }}</span>
@@ -19,7 +30,7 @@ defineProps<{
 
     <div class="blocks-list">
       <div v-for="block in section.blocks" :key="block.id" class="block-preview-item">
-        <ChordLyricPreview v-if="block.kind === 'chord-lyric'" :block="block" />
+        <ChordLyricPreview v-if="block.kind === 'chord-lyric'" :block="block" :section-id="section.id" />
         <TabPreviewGrid v-else :block="block" />
       </div>
     </div>

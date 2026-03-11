@@ -30,7 +30,7 @@ const handleRemove = (): void => {
 </script>
 
 <template>
-  <li :class="['section-item', { selected: isSelected }]">
+  <li :data-section-id="section.id" :class="['section-item', { selected: isSelected }]">
     <div class="section-header">
       <button type="button" class="section-main" @click="handleSelect">
         <p><strong>{{ TEXTS.sectionsTitle }}：{{ section.title }}</strong></p>
