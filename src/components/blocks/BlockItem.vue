@@ -5,7 +5,7 @@ import ChordLyricEditor from '../chord/ChordLyricEditor.vue'
 import TabGridEditor from '../tab/TabGridEditor.vue'
 import { TEXTS } from '../../constants/texts'
 import { useEditorStore } from '../../stores/editor'
-import type { SectionBlock } from '../../types'
+import type { RhythmLyricBlock, SectionBlock } from '../../types'
 
 const props = defineProps<{
   block: SectionBlock
@@ -19,6 +19,10 @@ const blockTypeText = computed(() => {
     return `${TEXTS.chordLyricLabel}块`
   }
 
+  if (props.block.kind === 'rhythm-lyric') {
+    return '节奏谱块'
+  }
+
   return `${TEXTS.tabLabel}块`
 })
 
@@ -26,6 +30,10 @@ const sectionId = computed(() => {
   const section = document.value.sections.find((item) => item.blocks.some((block) => block.id === props.block.id))
   return section?.id ?? null
 })
+
+const isRhythmLyricBlock = (block: SectionBlock): block is RhythmLyricBlock => {
+  return block.kind === 'rhythm-lyric' && 'beatsPerBar' in block && 'subdivision' in block
+}
 
 const handleRemoveBlock = (): void => {
   if (!sectionId.value) {
@@ -44,6 +52,12 @@ const handleRemoveBlock = (): void => {
     </div>
 
     <ChordLyricEditor v-if="block.kind === 'chord-lyric'" :block="block" />
+    <section v-else-if="isRhythmLyricBlock(block)" class="rhythm-placeholder">
+      <p class="placeholder-title">节奏谱块</p>
+      <p class="placeholder-meta">{{ block.beatsPerBar }}/4 · {{ block.beatsPerBar * block.subdivision }} 槽</p>
+      <p class="placeholder-meta">小节数：{{ block.bars.length }}</p>
+      <p class="placeholder-note">编辑器开发中</p>
+    </section>
     <TabGridEditor v-else :block="block" />
   </li>
 </template>
@@ -70,5 +84,25 @@ button {
   background: #f3f4f6;
   padding: 4px 8px;
   color: #6b7280;
+}
+
+.rhythm-placeholder {
+  border: 1px dashed #d1d5db;
+  border-radius: 6px;
+  padding: 8px;
+  display: grid;
+  gap: 4px;
+}
+
+.placeholder-title {
+  margin: 0;
+  font-weight: 600;
+}
+
+.placeholder-meta,
+.placeholder-note {
+  margin: 0;
+  font-size: 13px;
+  color: #4b5563;
 }
 </style>

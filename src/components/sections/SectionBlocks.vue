@@ -20,6 +20,10 @@ const handleAddChordLyricBlock = (): void => {
 const handleAddTabBlock = (): void => {
   editorStore.addTabBlock(props.section.id)
 }
+
+const handleAddRhythmLyricBlock = (): void => {
+  editorStore.addRhythmLyricBlock(props.section.id)
+}
 </script>
 
 <template>
@@ -27,6 +31,7 @@ const handleAddTabBlock = (): void => {
     <div class="blocks-actions">
       <button type="button" @click="handleAddChordLyricBlock">+ {{ TEXTS.addChordLyricBlock }}</button>
       <button type="button" @click="handleAddTabBlock">+ {{ TEXTS.addTabBlock }}</button>
+      <button type="button" @click="handleAddRhythmLyricBlock">+ 添加节奏谱块</button>
     </div>
 
     <ul v-if="blocks.length > 0" class="block-list">
