@@ -8,6 +8,49 @@ const props = defineProps<{
   block: ChordLyricBlock
 }>()
 
+const chordAutocompleteListId = `chord-autocomplete-${props.block.id}`
+const COMMON_CHORD_SUGGESTIONS = [
+  'C',
+  'Cm',
+  'C7',
+  'Cm7',
+  'Cmaj7',
+  'Cadd9',
+  'D',
+  'Dm',
+  'D7',
+  'Dm7',
+  'Dsus2',
+  'Dsus4',
+  'E',
+  'Em',
+  'E7',
+  'Em7',
+  'F',
+  'Fm',
+  'F7',
+  'Fmaj7',
+  'G',
+  'Gm',
+  'G7',
+  'Gsus4',
+  'A',
+  'Am',
+  'A7',
+  'Am7',
+  'B',
+  'Bm',
+  'B7',
+  'Bm7',
+  'Bb',
+  'Eb',
+  'F#',
+  'C#',
+  'G/B',
+  'D/F#',
+  'C/E',
+] as const
+
 const editorStore = useEditorStore()
 const lyricInputElements = ref(new Map<string, HTMLInputElement>())
 const lyricCaretPositions = ref(new Map<string, number>())
@@ -434,6 +477,7 @@ onBeforeUnmount(() => {
               <input
                 :id="getChordInputDomId(block.id, line.id, chord.id)"
                 type="text"
+                :list="chordAutocompleteListId"
                 :value="chord.chord"
                 @input="handleChordInput(line.id, chord.id, $event)"
                 @keydown="handleChordKeydown(line, chord.id, $event)"
@@ -461,6 +505,10 @@ onBeforeUnmount(() => {
         </div>
       </div>
     </div>
+
+    <datalist :id="chordAutocompleteListId">
+      <option v-for="chordName in COMMON_CHORD_SUGGESTIONS" :key="chordName" :value="chordName" />
+    </datalist>
   </section>
 </template>
 
