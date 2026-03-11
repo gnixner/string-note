@@ -311,10 +311,31 @@ const handleLyricsKeydown = (line: ChordLyricLine, event: KeyboardEvent): void =
   insertChordFromLyricsShortcut(line, target)
 }
 
+const normalizeChordInput = (raw: string): string => {
+  const match = raw.match(/^([a-gA-G])([#b]?)(.*)$/)
+  if (!match) {
+    return raw
+  }
+
+  const root = match[1] ?? ''
+  const accidental = match[2] ?? ''
+  const suffix = match[3] ?? ''
+  if (!root) {
+    return raw
+  }
+
+  return `${root.toUpperCase()}${accidental}${suffix}`
+}
+
 const handleChordInput = (lineId: string, chordId: string, event: Event): void => {
   const target = event.target as HTMLInputElement
+  const normalizedValue = normalizeChordInput(target.value)
+  if (normalizedValue !== target.value) {
+    target.value = normalizedValue
+  }
+
   editorStore.updatePositionedChord(props.block.id, lineId, chordId, {
-    chord: target.value,
+    chord: normalizedValue,
   })
 }
 
