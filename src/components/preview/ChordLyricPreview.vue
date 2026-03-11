@@ -218,17 +218,20 @@ onBeforeUnmount(() => {
 }
 
 .line-row {
+  position: relative;
+  isolation: isolate;
   border: 1px solid #e5e7eb;
   border-radius: 6px;
   padding: 8px;
   overflow-x: auto;
   font-family: Menlo, Monaco, Consolas, 'Courier New', monospace;
   cursor: pointer;
+  background: #ffffff;
 }
 
 .line-row:hover {
-  border-color: #93c5fd;
-  background: #f8fbff;
+  border-color: #d1d5db;
+  background: #f8fafc;
 }
 
 .chord-line,
@@ -243,11 +246,14 @@ onBeforeUnmount(() => {
   min-height: 22px;
   color: #111827;
   margin-bottom: 2px;
+  z-index: 1;
 }
 
 .lyric-line {
   color: #374151;
   width: max-content;
+  position: relative;
+  z-index: 1;
 }
 
 .chord-chip {
@@ -259,19 +265,23 @@ onBeforeUnmount(() => {
   padding: 0 2px;
   border-radius: 4px;
   cursor: grab;
-  background: rgba(209, 213, 219, 0.35);
+  background: rgba(226, 232, 240, 0.72);
+  box-shadow: inset 0 0 0 1px rgba(148, 163, 184, 0.42);
   user-select: none;
+  z-index: 2;
+  transition: background-color 0.14s ease, box-shadow 0.14s ease, opacity 0.14s ease;
 }
 
 .chord-chip:hover {
-  background: rgba(147, 197, 253, 0.6);
-  box-shadow: 0 0 0 1px rgba(59, 130, 246, 0.45);
+  background: rgba(191, 219, 254, 0.78);
+  box-shadow: inset 0 0 0 1px rgba(59, 130, 246, 0.42);
+  z-index: 3;
 }
 
 .chord-chip:hover::after {
   content: attr(data-drag-hint);
   position: absolute;
-  top: -24px;
+  top: calc(100% + 4px);
   left: 0;
   white-space: nowrap;
   font-size: 11px;
@@ -282,6 +292,7 @@ onBeforeUnmount(() => {
   border-radius: 4px;
   padding: 3px 6px;
   pointer-events: none;
+  z-index: 4;
 }
 
 .chord-chip:active {
@@ -290,6 +301,8 @@ onBeforeUnmount(() => {
 
 .chord-chip.dragging {
   opacity: 0.7;
-  background: rgba(147, 197, 253, 0.55);
+  background: rgba(147, 197, 253, 0.66);
+  box-shadow: inset 0 0 0 1px rgba(37, 99, 235, 0.42);
+  z-index: 4;
 }
 </style>
