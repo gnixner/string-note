@@ -7,6 +7,20 @@ const props = defineProps<{
 }>()
 
 const bars = computed(() => (Array.isArray(props.block.bars) ? props.block.bars : []))
+
+const FOCUS_RHYTHM_SLOT_EVENT = 'string-note:focus-rhythm-slot'
+
+const handleSlotClick = (barId: string, slotId: string): void => {
+  window.dispatchEvent(
+    new CustomEvent(FOCUS_RHYTHM_SLOT_EVENT, {
+      detail: {
+        blockId: props.block.id,
+        barId,
+        slotId,
+      },
+    }),
+  )
+}
 </script>
 
 <template>
@@ -17,7 +31,14 @@ const bars = computed(() => (Array.isArray(props.block.bars) ? props.block.bars 
           <p class="bar-label">小节 {{ barIndex + 1 }}</p>
 
           <div class="slots-row">
-            <div v-for="slot in bar.slots" :key="slot.id" class="slot-cell">
+            <div
+              v-for="slot in bar.slots"
+              :key="slot.id"
+              class="slot-cell"
+              role="button"
+              tabindex="0"
+              @click="handleSlotClick(bar.id, slot.id)"
+            >
               <p class="slot-chord">{{ slot.chord || '\u00A0' }}</p>
               <p class="slot-lyric">{{ slot.lyric || '\u00A0' }}</p>
             </div>
@@ -76,6 +97,13 @@ const bars = computed(() => (Array.isArray(props.block.bars) ? props.block.bars 
   display: grid;
   gap: 2px;
   background: #ffffff;
+  cursor: pointer;
+  transition: background-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.slot-cell:hover {
+  background: #f8fafc;
+  box-shadow: inset 0 0 0 1px rgba(147, 197, 253, 0.6);
 }
 
 .slots-row .slot-cell:first-child {

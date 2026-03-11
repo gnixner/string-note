@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { useEditorStore } from '../../stores/editor'
 import type { RhythmLyricBlock } from '../../types'
 
@@ -8,6 +9,13 @@ const props = defineProps<{
 }>()
 
 const editorStore = useEditorStore()
+const FOCUS_RHYTHM_SLOT_EVENT = 'string-note:focus-rhythm-slot'
+
+type FocusRhythmSlotPayload = {
+  blockId?: unknown
+  barId?: unknown
+  slotId?: unknown
+}
 
 const totalSlots = computed(() => {
   const beatsPerBar = Math.max(1, Math.floor(props.block.beatsPerBar))
@@ -16,6 +24,59 @@ const totalSlots = computed(() => {
 })
 
 const bars = computed(() => (Array.isArray(props.block.bars) ? props.block.bars : []))
+const lyricInputElements = ref(new Map<string, HTMLInputElement>())
+
+const getSlotKey = (barId: string, slotId: string): string => `${barId}:${slotId}`
+
+const getSlotDomId = (blockId: string, barId: string, slotId: string): string => {
+  return `rhythm-editor-slot-${blockId}-${barId}-${slotId}`
+}
+
+const getLyricInputDomId = (blockId: string, barId: string, slotId: string): string => {
+  return `rhythm-editor-lyric-input-${blockId}-${barId}-${slotId}`
+}
+
+const setLyricInputRef = (barId: string, slotId: string, element: Element | null): void => {
+  const target = element instanceof HTMLInputElement ? element : null
+  const key = getSlotKey(barId, slotId)
+  if (!target) {
+    lyricInputElements.value.delete(key)
+    return
+  }
+
+  lyricInputElements.value.set(key, target)
+}
+
+const focusRhythmSlot = (barId: string, slotId: string): void => {
+  const slotElement = document.getElementById(getSlotDomId(props.block.id, barId, slotId))
+  slotElement?.scrollIntoView({
+    behavior: 'smooth',
+    block: 'center',
+  })
+
+  const key = getSlotKey(barId, slotId)
+  const lyricInput =
+    lyricInputElements.value.get(key) ??
+    (document.getElementById(getLyricInputDomId(props.block.id, barId, slotId)) as HTMLInputElement | null)
+
+  lyricInput?.focus()
+  lyricInput?.select()
+}
+
+const handleFocusFromPreview = (event: Event): void => {
+  const customEvent = event as CustomEvent<FocusRhythmSlotPayload>
+  const payload = customEvent.detail
+  if (
+    !payload ||
+    payload.blockId !== props.block.id ||
+    typeof payload.barId !== 'string' ||
+    typeof payload.slotId !== 'string'
+  ) {
+    return
+  }
+
+  focusRhythmSlot(payload.barId, payload.slotId)
+}
 
 const handleChordInput = (barId: string, slotId: string, event: Event): void => {
   const target = event.target as HTMLInputElement
@@ -30,6 +91,14 @@ const handleLyricInput = (barId: string, slotId: string, event: Event): void => 
 const handleAddBar = (): void => {
   editorStore.addRhythmBar(props.block.id)
 }
+
+onMounted(() => {
+  window.addEventListener(FOCUS_RHYTHM_SLOT_EVENT, handleFocusFromPreview as EventListener)
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener(FOCUS_RHYTHM_SLOT_EVENT, handleFocusFromPreview as EventListener)
+})
 </script>
 
 <template>
@@ -44,7 +113,12 @@ const handleAddBar = (): void => {
         <p class="bar-title">小节 {{ barIndex + 1 }}</p>
 
         <div class="slots-grid">
-          <div v-for="slot in bar.slots" :key="slot.id" class="slot-card">
+          <div
+            v-for="slot in bar.slots"
+            :id="getSlotDomId(block.id, bar.id, slot.id)"
+            :key="slot.id"
+            class="slot-card"
+          >
             <p class="slot-index">槽位 {{ slot.index + 1 }}</p>
 
             <label class="slot-field">
@@ -54,7 +128,13 @@ const handleAddBar = (): void => {
 
             <label class="slot-field">
               <span>歌词</span>
-              <input type="text" :value="slot.lyric" @input="handleLyricInput(bar.id, slot.id, $event)" />
+              <input
+                :id="getLyricInputDomId(block.id, bar.id, slot.id)"
+                type="text"
+                :value="slot.lyric"
+                :ref="(el) => setLyricInputRef(bar.id, slot.id, el as Element | null)"
+                @input="handleLyricInput(bar.id, slot.id, $event)"
+              />
             </label>
           </div>
         </div>
