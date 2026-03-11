@@ -21,10 +21,18 @@ const blockTypeText = computed(() => {
   }
 
   if (props.block.kind === 'rhythm-lyric') {
-    return '节奏谱块'
+    return '节奏谱块（实验）'
   }
 
-  return `${TEXTS.tabLabel}块`
+  return `${TEXTS.tabLabel}块（高级）`
+})
+
+const blockHintText = computed(() => {
+  if (props.block.kind === 'rhythm-lyric') {
+    return '实验功能，暂不建议作为主流程使用'
+  }
+
+  return ''
 })
 
 const sectionId = computed(() => {
@@ -48,7 +56,10 @@ const handleRemoveBlock = (): void => {
 <template>
   <li class="block-item">
     <div class="block-header">
-      <span>{{ blockTypeText }}</span>
+      <div class="block-title-group">
+        <span>{{ blockTypeText }}</span>
+        <small v-if="blockHintText" class="block-hint">{{ blockHintText }}</small>
+      </div>
       <button type="button" :disabled="!sectionId" @click="handleRemoveBlock">删除块</button>
     </div>
 
@@ -72,6 +83,16 @@ const handleRemoveBlock = (): void => {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+}
+
+.block-title-group {
+  display: grid;
+  gap: 2px;
+}
+
+.block-hint {
+  font-size: 12px;
+  color: #6b7280;
 }
 
 button {
