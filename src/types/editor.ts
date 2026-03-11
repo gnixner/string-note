@@ -21,8 +21,8 @@ export interface SongMeta {
   title: string
   artist: string
   composer?: string
-  key?: string
-  capo?: number
+  key: string
+  capo: number | null
   tempo?: number
   timeSignature?: TimeSignature
   tuning?: [string, string, string, string, string, string]

@@ -17,6 +17,16 @@ const timeSignatureText = computed(() => {
   return `${signature.beatsPerBar}/${signature.beatUnit}`
 })
 
+const keyText = computed(() => {
+  const keyValue = (document.value.meta.key ?? '').trim()
+  return keyValue ? `${keyValue} 调` : '无'
+})
+
+const capoText = computed(() => {
+  const capoValue = document.value.meta.capo
+  return typeof capoValue === 'number' && Number.isFinite(capoValue) ? `${capoValue} 品` : '无'
+})
+
 const selectedSectionId = computed(() => {
   if (selection.value.kind !== 'section') {
     return null
@@ -54,6 +64,8 @@ watch(
     <header class="song-header">
       <h3>{{ document.meta.title || '未命名曲目' }}</h3>
       <p>{{ TEXTS.songArtist }}：{{ document.meta.artist || '-' }}</p>
+      <p>调式：{{ keyText }}</p>
+      <p>变调夹：{{ capoText }}</p>
       <p>{{ TEXTS.songTempo }}：{{ document.meta.tempo ?? '-' }}</p>
       <p>{{ TEXTS.beatUnit }}：{{ timeSignatureText }}</p>
     </header>

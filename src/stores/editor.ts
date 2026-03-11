@@ -89,6 +89,8 @@ const createDefaultSongMeta = (): SongMeta => ({
   id: createId(),
   title: 'Untitled Song',
   artist: 'Unknown Artist',
+  key: '',
+  capo: null,
   timeSignature: {
     beatsPerBar: 4,
     beatUnit: 4,
@@ -348,6 +350,14 @@ const migrateDocumentV1ToV2 = (legacyDocument: LegacySongDocumentV1): SongDocume
       legacyDocument.meta && typeof legacyDocument.meta.artist === 'string'
         ? legacyDocument.meta.artist
         : fallbackMeta.artist,
+    key:
+      legacyDocument.meta && typeof legacyDocument.meta.key === 'string'
+        ? legacyDocument.meta.key
+        : fallbackMeta.key,
+    capo:
+      legacyDocument.meta && typeof legacyDocument.meta.capo === 'number' && Number.isFinite(legacyDocument.meta.capo)
+        ? Math.max(0, Math.floor(legacyDocument.meta.capo))
+        : fallbackMeta.capo,
   }
 
   const sections = legacyDocument.sections.map((legacySection): SongSection => {

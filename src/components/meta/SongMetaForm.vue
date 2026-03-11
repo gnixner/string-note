@@ -45,6 +45,27 @@ const onTempoInput = (event: Event): void => {
   editorStore.updateMeta({ tempo: Number.isFinite(parsed) ? parsed : undefined })
 }
 
+const onKeyInput = (event: Event): void => {
+  const target = event.target as HTMLInputElement
+  editorStore.updateMeta({ key: target.value })
+}
+
+const onCapoInput = (event: Event): void => {
+  const target = event.target as HTMLInputElement
+  const value = target.value.trim()
+  if (!value) {
+    editorStore.updateMeta({ capo: null })
+    return
+  }
+
+  const parsed = Number(value)
+  if (!Number.isFinite(parsed) || parsed < 0) {
+    return
+  }
+
+  editorStore.updateMeta({ capo: Math.floor(parsed) })
+}
+
 const onBeatsPerBarInput = (event: Event): void => {
   const target = event.target as HTMLInputElement
   const parsed = Number(target.value)
@@ -78,6 +99,16 @@ const onBeatUnitChange = (event: Event): void => {
     <label class="field-row">
       <span>{{ TEXTS.songArtist }}</span>
       <input type="text" :value="document.meta.artist" @input="onArtistInput" />
+    </label>
+
+    <label class="field-row">
+      <span>调式</span>
+      <input type="text" :value="document.meta.key" @input="onKeyInput" />
+    </label>
+
+    <label class="field-row">
+      <span>变调夹</span>
+      <input type="number" min="0" :value="document.meta.capo ?? ''" @input="onCapoInput" />
     </label>
 
     <label class="field-row">
