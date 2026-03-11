@@ -59,6 +59,7 @@ const FOCUS_CHORD_LINE_EVENT = 'string-note:focus-chord-line'
 type FocusChordLinePayload = {
   blockId?: unknown
   lineId?: unknown
+  chordId?: unknown
 }
 
 const createId = (): string => {
@@ -210,12 +211,28 @@ const handleFocusFromPreview = (event: Event): void => {
   }
 
   const targetLineId = payload.lineId
+  if (typeof payload.chordId === 'string') {
+    const chordInput = document.getElementById(
+      getChordInputDomId(props.block.id, targetLineId, payload.chordId),
+    ) as HTMLInputElement | null
+    if (!chordInput) {
+      return
+    }
+
+    chordInput.scrollIntoView({
+      behavior: 'smooth',
+      block: 'center',
+    })
+    chordInput.focus()
+    chordInput.select()
+    return
+  }
+
   const lineRow = document.getElementById(getEditorLineDomId(props.block.id, targetLineId))
   lineRow?.scrollIntoView({
     behavior: 'smooth',
     block: 'center',
   })
-
   focusLyricsInput(targetLineId)
 }
 

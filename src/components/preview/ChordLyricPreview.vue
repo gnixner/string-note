@@ -42,6 +42,7 @@ type DragState = {
 
 const lineTrackElements = ref(new Map<string, HTMLDivElement>())
 const dragState = ref<DragState | null>(null)
+const lastDragEndAt = ref(0)
 
 const getSortedChords = (line: ChordLyricLine) => {
   return [...line.chords].sort((a, b) => a.position - b.position || a.id.localeCompare(b.id))
@@ -145,6 +146,8 @@ const handleDragEnd = (): void => {
     return
   }
 
+  lastDragEndAt.value = Date.now()
+
   const finalPosition = clamp(current.draftPosition, 0, current.lyricsLength)
   if (finalPosition === current.startPosition) {
     return
@@ -186,6 +189,23 @@ const getLyricsLine = (line: ChordLyricLine): string => {
   return line.lyrics.length > 0 ? line.lyrics : ' '
 }
 
+const handleChordClick = (lineId: string, chordId: string): void => {
+  // Skip focus dispatch when the previous action is a real drag.
+  if (Date.now() - lastDragEndAt.value < 150) {
+    return
+  }
+
+  window.dispatchEvent(
+    new CustomEvent(FOCUS_CHORD_LINE_EVENT, {
+      detail: {
+        blockId: props.block.id,
+        lineId,
+        chordId,
+      },
+    }),
+  )
+}
+
 onBeforeUnmount(() => {
   cleanupDrag()
 })
@@ -219,7 +239,7 @@ onBeforeUnmount(() => {
           }"
           :style="getChordStyle(line, chord.id, chord.position)"
           @mousedown="handleChordMouseDown(line, chord.id, chord.position, $event)"
-          @click.stop
+          @click.stop="handleChordClick(line.id, chord.id)"
         >
           {{ chord.chord }}
         </span>
