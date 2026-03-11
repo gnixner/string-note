@@ -5,7 +5,7 @@ import SectionBlocks from './SectionBlocks.vue'
 import { SECTION_LABELS } from '../../constants/sectionLabels'
 import { TEXTS } from '../../constants/texts'
 import { useEditorStore } from '../../stores/editor'
-import type { SongSection } from '../../types'
+import type { SectionType, SongSection } from '../../types'
 
 const props = defineProps<{
   section: SongSection
@@ -19,6 +19,7 @@ const isSelected = computed(() => {
 })
 
 const removeSectionText = computed(() => TEXTS.addSection.replace('新增', '删除'))
+const sectionTypeOptions: SectionType[] = ['intro', 'verse', 'chorus', 'bridge', 'solo', 'outro', 'custom']
 
 const handleSelect = (): void => {
   editorStore.selectSelection({ kind: 'section', sectionId: props.section.id })
@@ -27,15 +28,39 @@ const handleSelect = (): void => {
 const handleRemove = (): void => {
   editorStore.removeSection(props.section.id)
 }
+
+const handleTitleInput = (event: Event): void => {
+  handleSelect()
+  const target = event.target as HTMLInputElement
+  editorStore.updateSection(props.section.id, { title: target.value })
+}
+
+const handleTypeChange = (event: Event): void => {
+  handleSelect()
+  const target = event.target as HTMLSelectElement
+  const nextType = target.value as SectionType
+  editorStore.updateSection(props.section.id, { type: nextType })
+}
 </script>
 
 <template>
   <li :data-section-id="section.id" :class="['section-item', { selected: isSelected }]">
     <div class="section-header">
-      <button type="button" class="section-main" @click="handleSelect">
-        <p><strong>{{ TEXTS.sectionsTitle }}：{{ section.title }}</strong></p>
-        <p>{{ TEXTS.sectionType }}：{{ SECTION_LABELS[section.type] }}</p>
-      </button>
+      <div class="section-main">
+        <label class="field-row">
+          <span>{{ TEXTS.sectionsTitle }}</span>
+          <input :value="section.title" type="text" @focus="handleSelect" @input="handleTitleInput" />
+        </label>
+
+        <label class="field-row">
+          <span>{{ TEXTS.sectionType }}</span>
+          <select :value="section.type" @focus="handleSelect" @change="handleTypeChange">
+            <option v-for="type in sectionTypeOptions" :key="type" :value="type">
+              {{ SECTION_LABELS[type] }}
+            </option>
+          </select>
+        </label>
+      </div>
 
       <button type="button" class="remove-button" @click="handleRemove">{{ removeSectionText }}</button>
     </div>
@@ -66,17 +91,27 @@ const handleRemove = (): void => {
 }
 
 .section-main {
-  border: none;
-  background: transparent;
-  text-align: left;
-  padding: 0;
-  margin: 0;
-  cursor: pointer;
+  display: grid;
+  gap: 6px;
   flex: 1;
 }
 
-.section-main p {
-  margin: 0 0 4px;
+.field-row {
+  display: grid;
+  gap: 4px;
+}
+
+.field-row span {
+  font-size: 13px;
+  color: #4b5563;
+}
+
+input,
+select {
+  border: 1px solid #9ca3af;
+  border-radius: 6px;
+  padding: 6px 8px;
+  background: #ffffff;
 }
 
 .remove-button {
