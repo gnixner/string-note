@@ -192,7 +192,6 @@ onBeforeUnmount(() => {
           v-for="chord in getSortedChords(line)"
           :key="chord.id"
           class="chord-chip"
-          data-drag-hint="拖动调整位置"
           :class="{
             dragging:
               dragState &&
@@ -222,11 +221,37 @@ onBeforeUnmount(() => {
   isolation: isolate;
   border: 1px solid #e5e7eb;
   border-radius: 6px;
-  padding: 8px;
+  padding: 24px 8px 8px;
   overflow-x: auto;
   font-family: Menlo, Monaco, Consolas, 'Courier New', monospace;
   cursor: pointer;
   background: #ffffff;
+}
+
+.line-row::after {
+  content: '';
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  font-size: 11px;
+  line-height: 1;
+  color: #475569;
+  background: #f1f5f9;
+  border: 1px solid #cbd5e1;
+  border-radius: 4px;
+  padding: 3px 6px;
+  opacity: 0;
+  transform: translateY(-2px);
+  transition: opacity 0.14s ease, transform 0.14s ease;
+  pointer-events: none;
+  z-index: 4;
+}
+
+.line-row:has(.chord-chip:hover)::after,
+.line-row:has(.chord-chip.dragging)::after {
+  content: '拖动调整位置';
+  opacity: 1;
+  transform: translateY(0);
 }
 
 .line-row:hover {
@@ -276,23 +301,6 @@ onBeforeUnmount(() => {
   background: rgba(191, 219, 254, 0.78);
   box-shadow: inset 0 0 0 1px rgba(59, 130, 246, 0.42);
   z-index: 3;
-}
-
-.chord-chip:hover::after {
-  content: attr(data-drag-hint);
-  position: absolute;
-  top: calc(100% + 4px);
-  left: 0;
-  white-space: nowrap;
-  font-size: 11px;
-  line-height: 1;
-  color: #1f2937;
-  background: #dbeafe;
-  border: 1px solid #93c5fd;
-  border-radius: 4px;
-  padding: 3px 6px;
-  pointer-events: none;
-  z-index: 4;
 }
 
 .chord-chip:active {
