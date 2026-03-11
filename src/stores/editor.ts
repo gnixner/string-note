@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
+import { getTransposeDelta, parseKeyToSemitone, transposeChordName } from '../utils/chord'
 import type {
   ChordLyricBlock,
   ChordLyricLine,
@@ -416,6 +417,7 @@ const migrateDocumentV1ToV2 = (legacyDocument: LegacySongDocumentV1): SongDocume
 export const useEditorStore = defineStore('editor', () => {
   const document = ref<SongDocument>(createDefaultDocument())
   const selection = ref<EditorSelection>({ kind: 'none' })
+  const previousSongKey = ref<string | null>(null)
 
   // Persist both document and editor selection in one payload.
   const persist = (): void => {
@@ -438,6 +440,7 @@ export const useEditorStore = defineStore('editor', () => {
       if (isPersistedEditorStateV2(parsed)) {
         document.value = parsed.document
         selection.value = migrateSelectionV1ToV2(parsed.selection)
+        previousSongKey.value = null
         return true
       }
 
@@ -447,6 +450,7 @@ export const useEditorStore = defineStore('editor', () => {
 
       document.value = migrateDocumentV1ToV2(parsed.document)
       selection.value = migrateSelectionV1ToV2(parsed.selection)
+      previousSongKey.value = null
       persist()
       return true
     } catch {
@@ -468,6 +472,7 @@ export const useEditorStore = defineStore('editor', () => {
     }
 
     selection.value = { kind: 'none' }
+    previousSongKey.value = null
     persist()
   }
 
@@ -480,6 +485,7 @@ export const useEditorStore = defineStore('editor', () => {
     if (isCompatibleDocumentV2(candidate)) {
       document.value = candidate
       selection.value = { kind: 'none' }
+      previousSongKey.value = null
       persist()
       return true
     }
@@ -487,6 +493,7 @@ export const useEditorStore = defineStore('editor', () => {
     if (isCompatibleDocumentV1(candidate)) {
       document.value = migrateDocumentV1ToV2(candidate)
       selection.value = { kind: 'none' }
+      previousSongKey.value = null
       persist()
       return true
     }
@@ -495,6 +502,11 @@ export const useEditorStore = defineStore('editor', () => {
   }
 
   const updateMeta = (patch: Partial<Omit<SongMeta, 'id'>>): void => {
+    if (typeof patch.key === 'string' && patch.key !== document.value.meta.key) {
+      const currentKey = document.value.meta.key.trim()
+      previousSongKey.value = currentKey ? currentKey : null
+    }
+
     document.value.meta = {
       ...document.value.meta,
       ...patch,
@@ -871,6 +883,50 @@ export const useEditorStore = defineStore('editor', () => {
     return bar
   }
 
+  const transposeChordsByCurrentKey = (): { ok: true } | { ok: false; reason: 'missing-to-key' | 'missing-from-key' | 'invalid-key' | 'same-key' } => {
+    const toKey = document.value.meta.key.trim()
+    if (!toKey) {
+      return { ok: false, reason: 'missing-to-key' }
+    }
+
+    const fromKey = previousSongKey.value?.trim() ?? ''
+    if (!fromKey) {
+      return { ok: false, reason: 'missing-from-key' }
+    }
+
+    if (fromKey === toKey) {
+      return { ok: false, reason: 'same-key' }
+    }
+
+    const delta = getTransposeDelta(fromKey, toKey)
+    if (delta === null || parseKeyToSemitone(fromKey) === null || parseKeyToSemitone(toKey) === null) {
+      return { ok: false, reason: 'invalid-key' }
+    }
+
+    if (delta === 0) {
+      return { ok: false, reason: 'same-key' }
+    }
+
+    for (const section of document.value.sections) {
+      for (const block of section.blocks) {
+        if (block.kind !== 'chord-lyric') {
+          continue
+        }
+
+        for (const line of block.lines) {
+          for (const chord of line.chords) {
+            chord.chord = transposeChordName(chord.chord, delta)
+          }
+        }
+      }
+    }
+
+    previousSongKey.value = toKey
+    touchDocument()
+    persist()
+    return { ok: true }
+  }
+
   // Backward-compatible alias for potential historical naming mismatch.
   const addTabbar = (blockId: string): TabBar | null => addTabBar(blockId)
 
@@ -898,6 +954,7 @@ export const useEditorStore = defineStore('editor', () => {
     updateTabNote,
     addTabBar,
     addTabbar,
+    transposeChordsByCurrentKey,
     hydrate,
     persist,
   }

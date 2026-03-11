@@ -66,6 +66,39 @@ const onCapoInput = (event: Event): void => {
   editorStore.updateMeta({ capo: Math.floor(parsed) })
 }
 
+const handleTransposeByCurrentKey = (): void => {
+  const currentKey = document.value.meta.key.trim()
+  if (!currentKey) {
+    window.alert('请先填写调式后再转调。')
+    return
+  }
+
+  const confirmed = window.confirm('确定要按当前调式转调整份曲谱中的和弦吗？')
+  if (!confirmed) {
+    return
+  }
+
+  const result = editorStore.transposeChordsByCurrentKey()
+  if (result.ok) {
+    return
+  }
+
+  if (result.reason === 'missing-from-key') {
+    window.alert('缺少可用的旧调式参考，请先设置原调后再修改调式。')
+    return
+  }
+
+  if (result.reason === 'invalid-key') {
+    window.alert('调式格式无法识别，请使用如 C、D、F#、Bb。')
+    return
+  }
+
+  if (result.reason === 'same-key') {
+    window.alert('当前调式与旧调式一致，无需转调。')
+    return
+  }
+}
+
 const onBeatsPerBarInput = (event: Event): void => {
   const target = event.target as HTMLInputElement
   const parsed = Number(target.value)
@@ -105,6 +138,10 @@ const onBeatUnitChange = (event: Event): void => {
       <span>调式</span>
       <input type="text" :value="document.meta.key" @input="onKeyInput" />
     </label>
+
+    <div class="field-row">
+      <button type="button" @click="handleTransposeByCurrentKey">按当前调式转调和弦</button>
+    </div>
 
     <label class="field-row">
       <span>变调夹</span>
@@ -172,5 +209,13 @@ select {
   border-radius: 6px;
   padding: 6px 8px;
   background: #ffffff;
+}
+
+button {
+  border: 1px solid #9ca3af;
+  border-radius: 6px;
+  background: #f9fafb;
+  padding: 6px 10px;
+  cursor: pointer;
 }
 </style>
