@@ -178,12 +178,7 @@ onBeforeUnmount(() => {
       v-for="line in block.lines"
       :id="getPreviewLineDomId(block.id, line.id)"
       :key="line.id"
-      :class="[
-        'line-row',
-        {
-          'drag-active': dragState && dragState.lineId === line.id,
-        },
-      ]"
+      class="line-row"
       role="button"
       tabindex="0"
       @click="handleLineClick(line.id)"
@@ -209,15 +204,23 @@ onBeforeUnmount(() => {
         >
           {{ chord.chord }}
         </span>
-
+      </div>
+      <p
+        :class="[
+          'lyric-line',
+          {
+            'drag-active': dragState && dragState.lineId === line.id,
+          },
+        ]"
+      >
+        {{ getLyricsLine(line) }}
         <span
           v-if="dragState && dragState.lineId === line.id"
           class="position-guide"
           :style="{ left: `${dragState.draftPosition}ch` }"
           aria-hidden="true"
         />
-      </div>
-      <p class="lyric-line">{{ getLyricsLine(line) }}</p>
+      </p>
     </div>
   </section>
 </template>
@@ -245,10 +248,6 @@ onBeforeUnmount(() => {
   background: #f8fafc;
 }
 
-.line-row.drag-active {
-  background: rgba(0, 0, 0, 0.03);
-}
-
 .chord-line,
 .lyric-line {
   margin: 0;
@@ -269,6 +268,12 @@ onBeforeUnmount(() => {
   width: max-content;
   position: relative;
   z-index: 1;
+  border-radius: 4px;
+  padding: 1px 2px;
+}
+
+.lyric-line.drag-active {
+  background: rgba(0, 0, 0, 0.03);
 }
 
 .chord-chip {
@@ -310,8 +315,8 @@ onBeforeUnmount(() => {
 
 .position-guide {
   position: absolute;
-  top: 0;
-  bottom: 0;
+  top: 1px;
+  bottom: 1px;
   width: 1px;
   background: rgba(37, 99, 235, 0.6);
   pointer-events: none;
